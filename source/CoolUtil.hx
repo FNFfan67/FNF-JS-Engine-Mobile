@@ -4,19 +4,21 @@ import Song.SwagSong;
 import haxe.io.Bytes;
 import haxe.io.Path;
 import lime.app.Application;
-import shaders.RGBPalette.RGBShaderReference;
+import shaders.RGBPalette;
 
+<<<<<<< HEAD
 #if cpp
 @:cppFileCode('#include <thread>')
 #end
+=======
+// TODO: start moving a lot of these out from here because it's pretty messy currently
+>>>>>>> upstream/main
 class CoolUtil
 {
 	public static var defaultDifficulties:Array<String> = ['Easy', 'Normal', 'Hard'];
 
 	public static var defaultDifficultiesFull:Array<String> = ['Easy', 'Normal', 'Hard', 'Erect', 'Nightmare'];
 	public static var defaultDifficulty:String = 'Normal'; // The chart that has no suffix and starting difficulty on Freeplay/Story Mode
-
-	public static var defaultDifficultyThings:Array<String> = ['Normal', 'normal'];
 
 	public static var difficulties:Array<String> = [];
 
@@ -73,17 +75,8 @@ class CoolUtil
 		'tankman-player'
 	];
 
-	inline public static function quantize(f:Float, snap:Float)
-	{
-		// changed so this actually works lol
-		var m:Float = Math.fround(f * snap);
-		// trace(snap); yo why does it trace the snap
-		return (m / snap);
-	}
-
 	public static function isVersionNewer(versionA:String, versionB:String):Bool {
-		var partsA = versionA.split(".").map(Std.parseInt);
-		var partsB = versionB.split(".").map(Std.parseInt);
+		final partsA = versionA.split(".").map(Std.parseInt), partsB = versionB.split(".").map(Std.parseInt);
 
 		// Pad shorter version with zeros (e.g. "1.2" becomes "1.2.0")
 		while (partsA.length < partsB.length) partsA.push(0);
@@ -91,11 +84,15 @@ class CoolUtil
 
 		for (i in 0...partsA.length) {
 			if (partsA[i] > partsB[i]){
-				trace("versionA is greater!");
+				#if debug
+				FlxG.log.add("versionA is greater!");
+				#end
 				return true;
 			}
 			if (partsA[i] < partsB[i]){
-				trace("versionA is less!");
+				#if debug
+				FlxG.log.add("versionA is less!");
+				#end
 				return false;
 			}
 		}
@@ -116,89 +113,20 @@ class CoolUtil
 	}
 	#end
 
-	public static var getUsername = CoolSystemStuff.getUsername;
-	public static var getUserPath = CoolSystemStuff.getUserPath;
-	public static var getTempPath = CoolSystemStuff.getTempPath;
+	public static final getUsername:String = CoolSystemStuff.getUsername();
+	public static final getUserPath:String = CoolSystemStuff.getUserPath();
+	public static final getTempPath:String = CoolSystemStuff.getTempPath();
 
-	public static function selfDestruct():Void // this function instantly deletes your JS Engine build. i stole this from vs marcello source so if this gets used for malicious purposes im removing it
-	{
-		if (Main.superDangerMode)
-		{
-			// make a batch file that will delete the game, run the batch file, then close the game
-			var crazyBatch:String = "@echo off\ntimeout /t 3\n@RD /S /Q \"" + Sys.getCwd() + "\"\nexit";
-			File.saveContent(getTempPath() + "/die.bat", crazyBatch);
-			new Process(getTempPath() + "/die.bat", []);
-		}
-		Sys.exit(0);
-	}
-
-	public static function updateTheEngine():Void
-	{
-		// Get the directory of the executable
-		var exePath = Sys.programPath();
-		var exeDir = Path.directory(exePath);
-
-		// Construct the source and destination paths
-		var sourceDirectory = Path.join([exeDir, "update", "raw"]);
-		var destinationDirectory = exeDir;
-
-		var scriptContent:String;
-		var scriptFileName:String;
-		var appName:String = "JSEngine"; // The base name of your executable/application bundle
-
-		#if windows
-		scriptFileName = "update.bat";
-		// Escape backslashes for use in the batch script
-		var winSourceDir = sourceDirectory.split('\\').join('\\\\');
-		var winDestDir = destinationDirectory.split('\\').join('\\\\');
-		var winExeName = appName + ".exe";
-
-		scriptContent = "@echo off\r\n";
-		scriptContent += "setlocal enabledelayedexpansion\r\n";
-		scriptContent += "set \"sourceDirectory=" + winSourceDir + "\"\r\n";
-		scriptContent += "set \"destinationDirectory=" + winDestDir + "\"\r\n";
-		scriptContent += "if not exist \"!sourceDirectory!\" (\r\n";
-		scriptContent += "   echo Source directory does not exist: !sourceDirectory!\r\n";
-		scriptContent += "   pause\r\n";
-		scriptContent += "   exit /b\r\n";
-		scriptContent += ")\r\n";
-		scriptContent += "taskkill /F /IM " + winExeName + " >nul 2>&1\r\n"; // >nul 2>&1 to suppress success messages
-		scriptContent += "echo Waiting for 5 seconds to ensure application is closed...\r\n";
-		scriptContent += "timeout /t 5 /nobreak >nul\r\n";
-		scriptContent += "echo Copying files from !sourceDirectory! to !destinationDirectory!...\r\n";
-		scriptContent += "xcopy /e /y /i \"!sourceDirectory!\" \"!destinationDirectory!\"\r\n"; // /i assumes dest is dir if missing
-		scriptContent += "echo Cleaning up temporary update files...\r\n";
-		scriptContent += "rd /s /q \"!sourceDirectory!\" >nul 2>&1\r\n"; // Delete raw folder
-		scriptContent += "rd /s /q \"%~dp0\\update\" >nul 2>&1\r\n"; // Delete parent update folder
-		scriptContent += "echo Restarting application...\r\n";
-		scriptContent += "start /b \"\" \"!destinationDirectory!\\" + winExeName + "\"\r\n"; // Use /b to prevent new window, empty "" for title
-		scriptContent += "del \"%~f0\" >nul 2>&1\r\n"; // Delete self
-		scriptContent += "endlocal\r\n";
-		#else
-		// Fallback for unsupported platforms or just exit
-		Application.current.window.alert("Automatic update is not supported on this platform.");
-		Sys.exit(0);
-		return; // Exit the function early
-		#end
-
-		// Save the script file
-		var scriptPath = Path.join([exeDir, scriptFileName]);
-		File.saveContent(scriptPath, scriptContent);
-
-		// Execute the script
-		new Process(scriptPath, []);
-		Sys.exit(0); // Exit the current game instance
-	}
-
+	// this is for modders to use
+	@:keep
 	public static function checkForOBS():Bool
 	{
-		var fs:Bool = FlxG.fullscreen;
+		var tasklist, fs:Bool = FlxG.fullscreen;
 		if (fs)
 		{
 			FlxG.fullscreen = false;
 		}
-		var tasklist:String = "";
-		var frrrt:Bytes = new Process("tasklist", []).stdout.readAll();
+		final frrrt:Bytes = new Process("tasklist", []).stdout.readAll();
 		tasklist = frrrt.getString(0, frrrt.length);
 		if (fs)
 		{
@@ -281,6 +209,54 @@ class CoolUtil
 		}
 		return shit;
 	}
+	
+	private static final SUFFIXES1:Array<String> = ['', 'mi', 'bi', 'tri', 'quadri', 'quinti', 'sexti', 'septi', 'octi', 'noni'];
+	private static final TEN_SUFFIXES:Array<Array<String>> = [['', '', ''], ['deci', 'n', ''], ['viginti', 'm', 's'], ['trigenti', 'n', 's'], ['quadraginti', 'n', 's'], ['quinquaginti', 'n', 's'], ['sexaginti', 'n', ''], ['septuaginti', 'n', ''],['octoginti', 'm', 'x'], ['nonaginti', '', '']];
+	private static final DEC_SUFFIXES:Array<Array<Dynamic>> = [['', false], ['un', false], ['duo', false], ['tre', true], ['quattuor', false], ['quin', false], ['se', true], ['septe', true], ['octo', false], ['nove', true]];
+	private static final CENTI_SUFFIXES:Array<Array<String>> = [['', '', ''], ['centi', 'n', 'x'], ['ducenti', 'n', ''], ['trecenti', 'n', 's'], ['quadringenti', 'n', 's'], ['quingenti', 'n', 's'], ['sescenti', 'n', ''], ['septingenti', 'n', ''], ['octingenti', 'm', 'x'], ['nongenti', '', '']];
+	
+	public static function formatCompactNumber(number:Float):String
+	{
+		var magnitude:Int = -1;
+		var num:Float = number;
+
+		while (num >= 1000.0)
+		{
+			num /= 1000.0;
+			magnitude++;
+		}
+
+		// Determine which suffixes to use
+		var unitIndex:Int = Math.floor(magnitude % 10);
+		var tenIndex:Int = Math.floor((magnitude / 10) % 10);
+		var centiIndex:Int = Math.floor(magnitude / 100);
+
+		var unitSubSuffix1:String = tenIndex == 0 && centiIndex > 0 ? CENTI_SUFFIXES[centiIndex][1] : TEN_SUFFIXES[tenIndex][1];
+		var unitSubSuffix2:String = tenIndex == 0 && centiIndex > 0 ? CENTI_SUFFIXES[centiIndex][2] : TEN_SUFFIXES[tenIndex][2];
+		var unitSubSuffix3:String = unitIndex != 3 && unitIndex != 6 ? unitSubSuffix1 : unitIndex == 3 && unitSubSuffix2 == 'x' ? 's' : unitSubSuffix2;
+
+		var unitSuffix:String = magnitude <= 10 ? SUFFIXES1[unitIndex] : DEC_SUFFIXES[unitIndex][0];
+		if (magnitude > 10 && DEC_SUFFIXES[unitIndex][1]) unitSuffix += unitSubSuffix3;
+		var tenSuffix:String = TEN_SUFFIXES[tenIndex][0];
+		var centiSuffix:String = CENTI_SUFFIXES[centiIndex][0];
+
+		var finalSuffix:String = unitSuffix + tenSuffix + centiSuffix;
+		var compactValue:Float = Math.floor(num * 100) / 100; // Use the floor value for the compact representation
+
+		if (compactValue <= 0.001) {
+			return "0"; // Return 0 if compactValue = null
+		} else {
+			var illionRepresentation:String = "";
+
+			if (magnitude > -1) {
+				illionRepresentation += finalSuffix;
+			}
+
+				if (magnitude > 0) illionRepresentation += "llion";
+
+			return compactValue + (magnitude == -1 ? "" : " ") + (magnitude == 0 ? 'thousand' : illionRepresentation);
+		}
+	}
 
 	public static function zeroFill(value:Int, digits:Int)
 	{
@@ -294,70 +270,52 @@ class CoolUtil
 		}
 		else
 			format = Std.string(value);
+
 		return format;
 	}
 
 	public static function getHealthColors(char:Character):Array<Int>
 	{
-		if (char != null)
-			return char.healthColorArray;
-		else
-			return [255, 0, 0];
+		return char?.healthColorArray ?? [255, 0, 0];
 	}
 
 	public static final beats:Array<Int> = [
 		4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 6144
 	];
 
-	static var foundQuant:Int = 0;
-	static var theCurBPM:Float = 0;
-	static var stepCrochet:Float = 0;
-	static var latestBpmChangeIndex = 0;
-	static var latestBpmChange = null;
+	static final quantSteps:Array<Int> = [for (b in beats) Std.int(6144 / b)];
 
 	public static function checkNoteQuant(note:Note, timeToCheck:Float, ?rgbShader:RGBShaderReference)
 	{
-		if (ClientPrefs.noteColorStyle == 'Quant-Based' && (ClientPrefs.showNotes && ClientPrefs.enableColorShader))
+		if (ClientPrefs.noteColorStyle != 'Quant-Based' || !ClientPrefs.showNotes || !ClientPrefs.enableColorShader) return;
+
+		var bpm:Float = Conductor.bpm;
+		final map = Conductor.bpmChangeMap;
+		var i = map.length - 1;
+		while (i >= 0)
 		{
-			theCurBPM = Conductor.bpm;
-			stepCrochet = (60 / theCurBPM) * 1000;
-			latestBpmChangeIndex = -1;
-			latestBpmChange = null;
-
-			for (i in 0...Conductor.bpmChangeMap.length)
+			final change = map[i];
+			if (timeToCheck >= change.songTime)
 			{
-				var bpmchange = Conductor.bpmChangeMap[i];
-				if (timeToCheck >= bpmchange.songTime)
-				{
-					latestBpmChangeIndex = i; // Update index of latest change
-					latestBpmChange = bpmchange;
-				}
+				bpm = change.bpm;
+				timeToCheck -= change.songTime;
+				break;
 			}
-			if (latestBpmChangeIndex >= 0)
-			{
-				theCurBPM = latestBpmChange.bpm;
-				timeToCheck -= latestBpmChange.songTime;
-				stepCrochet = (60 / theCurBPM) * 1000;
-			}
+			i--;
+		}
 
-			var beat = Math.round((timeToCheck / stepCrochet) * 1536); // really stupid but allows the game to register every single quant
-			for (i in 0...beats.length)
+		final beat = Math.round(timeToCheck / ((60 / bpm) * 1000) * 1536);
+		var found = quantSteps.length - 1;
+		for (q in 0...quantSteps.length)
+		{
+			if (beat % quantSteps[q] == 0)
 			{
-				if (beat % (6144 / beats[i]) == 0)
-				{
-					beat = beats[i];
-					foundQuant = i;
-					break;
-				}
-			}
-
-			if (rgbShader != null)
-			{
-				rgbShader.r = ClientPrefs.quantRGB[foundQuant][0];
-				rgbShader.g = ClientPrefs.quantRGB[foundQuant][1];
-				rgbShader.b = ClientPrefs.quantRGB[foundQuant][2];
+				found = q;
+				break;
 			}
 		}
+
+		if (rgbShader != null) rgbShader.assign(RGBPalettePool.getQuant(found));
 	}
 
 	public static function getDifficultyFilePath(num:Null<Int> = null)
@@ -384,10 +342,9 @@ class CoolUtil
 
 	public static function getMinAndMax(value1:Float, value2:Float):Array<Float>
 	{
-		var minAndMaxs = new Array<Float>();
+		final minAndMaxs = new Array<Float>();
 
-		var min = Math.min(value1, value2);
-		var max = Math.max(value1, value2);
+		final min:Float = Math.min(value1, value2), max:Float = Math.max(value1, value2);
 
 		minAndMaxs.push(min);
 		minAndMaxs.push(max);
@@ -446,8 +403,7 @@ class CoolUtil
 		for (i in 0...decimals)
 			tempMult *= 10;
 
-		var newValue:Float = Math.floor(value * tempMult);
-		return newValue / tempMult;
+		return Math.floor(value * tempMult) / tempMult;
 	}
 
 	public static function dominantColor(sprite:flixel.FlxSprite):Int
@@ -502,7 +458,7 @@ class CoolUtil
 		#else
 		trace(title + " - " + message, ERROR);
 
-		var text:FlxText = new FlxText(8, 0, 1280, title + " - " + message, 24);
+		final text:FlxText = new FlxText(8, 0, 1280, title + " - " + message, 24);
 		text.color = FlxColor.RED;
 		text.borderSize = 1.5;
 		text.borderColor = FlxColor.BLACK;
@@ -535,25 +491,90 @@ class CoolUtil
 		#end
 	}
 
-	public static function getNoteAmount(song:SwagSong, ?bothSides:Bool = true, ?oppNotes:Bool = false):Int
+	public static function getNoteAmount(song:SwagSong):Int
 	{
 		var total:Int = 0;
-		for (section in song.notes)
-		{
-			if (bothSides)
-				total += section.sectionNotes.length;
-			else
-			{
-				for (songNotes in section.sectionNotes)
-				{
-					if (!oppNotes && (songNotes[1] < 4 ? section.mustHitSection : !section.mustHitSection))
-						total += 1;
-					if (oppNotes && (songNotes[1] < 4 ? !section.mustHitSection : section.mustHitSection))
-						total += 1;
-				}
-			}
-		}
+		for (section in song.notes) total += section.sectionNotes.length;
+
 		return total;
+	}
+	
+	public static function addShaderToCamera(cam:String, effect:Dynamic):Bool
+	{
+		if (cam == null)    { trace('[addShader] cam is null, ignoring'); return false; }
+		if (effect == null) { trace('[addShader] effect is null for cam "$cam", ignoring'); return false; }
+
+		final shaderObj:Dynamic = Reflect.getProperty(effect, 'shader');
+		if (!Std.isOfType(shaderObj, FlxShader))
+		{
+			trace('[addShader] cam "$cam": ${ShaderUtil.describe(effect)} has no usable "shader" field');
+			return false;
+		}
+
+		if (ShaderUtil.isCameraAlias(cam))
+			return ShaderUtil.addToCamera(ShaderUtil.getCamera(cam), cast shaderObj);
+
+		final target:Dynamic = resolveShaderTarget(cam);
+		if (!Std.isOfType(target, FlxSprite))
+		{
+			trace('[addShader] "$cam" is not a camera alias or a sprite, ignoring');
+			return false;
+		}
+
+		(cast target : FlxSprite).shader = cast shaderObj;
+		return true;
+	}
+
+	// shared by add + clear so unknown names behave the same way in both
+	static function resolveCamera(cam:String, tag:String):FlxCamera
+	{
+		if (ShaderUtil.isCameraAlias(cam)) return ShaderUtil.getCamera(cam);
+
+		final game = PlayState.instance;
+		if (game == null)
+		{
+			trace('[$tag] PlayState.instance is null, using first camera in the list.');
+			return FlxG.cameras.list[0];
+		}
+
+		trace('[$tag] unknown cam "$cam", falling back to camGame');
+		return game.camGame;
+	}
+
+	public static function removeShaderFromCamera(cam:String, ?effect:Dynamic):Bool
+	{
+		if (cam == null) { trace('[removeShader] cam is null, ignoring'); return false; }
+
+		if (effect == null)
+		{
+			final msg = '[removeShader] no effect given for cam "$cam", falling back to clearing ALL shaders from it';
+			trace(msg);
+			#if LUA_ALLOWED
+			if (PlayState.instance != null) PlayState.instance.addTextToDebug(msg, FlxColor.YELLOW);
+			#end
+			return clearShaderFromCamera(cam);
+		}
+
+		final effectName = ShaderUtil.describe(effect);
+		final shaderObj:Dynamic = Reflect.getProperty(effect, 'shader');
+
+		if (ShaderUtil.isCameraAlias(cam))
+			return ShaderUtil.removeFromCamera(ShaderUtil.getCamera(cam), shaderObj, cam, effectName);
+
+		return ShaderUtil.clearObjectShader(resolveShaderTarget(cam), cam, effectName);
+	}
+
+	public static function clearShaderFromCamera(cam:String):Bool
+	{
+		if (cam == null) { trace('[clearShaders] cam is null, ignoring'); return false; }
+		return ShaderUtil.clearCamera(resolveCamera(cam, 'clearShaders'));
+	}
+
+	static function resolveShaderTarget(name:String):Dynamic
+	{
+		final game = PlayState.instance;
+		if (game == null) return null;
+		return game.getLuaObject(name) ?? Reflect.getProperty(game, name);
 	}
 
 	/** Quick Function to Fix Save Files for Flixel 5

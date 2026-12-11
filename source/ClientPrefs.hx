@@ -28,15 +28,14 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var complexAccuracy:Bool = false;
 	public static var noMarvJudge:Bool = false;
 	public static var noReset:Bool = false;
-	public static var antiCheatEnable:Bool = false;
 	public static var ezSpam:Bool = false;
-	public static var spaceVPose:Bool = true;
-	public static var ghostTapAnim:Bool = true;
 	public static var hitsoundVolume:Float = 0;
 	public static var hitsoundType:String = 'osu!mania';
 	public static var voiidTrollMode:Bool = false;
 	public static var trollMaxSpeed:String = 'Medium';
-	public static var missSoundShit:Bool = false;
+	public static var crossFadeLimit:Null<Int> = 4;
+	public static var boyfriendCrossFadeLimit:Null<Int> = 1;
+	public static var crossFadeMode:String = 'Mid-Fight Masses';
 
 	//Visuals & UI
 	public static var noteSkin:String = 'Default';
@@ -51,8 +50,6 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var tauntOnGo:Bool = true;
 	public static var oldSusStyle:Bool = false;
 	public static var showRendered:Bool = false;
-	public static var showcaseMode:Bool = false;
-	public static var showcaseST:String = 'JS';
 	public static var botWatermark:Bool = true;
 	public static var missRating:Bool = false;
 	public static var noteColorStyle:String = 'Normal';
@@ -77,6 +74,8 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var scoreZoom:Bool = true;
 	public static var healthBarAlpha:Float = 1;
 	public static var showFPS:Bool = true;
+	public static var fpsOutline:Bool = false;
+	public static var fpsRate:Int = 1;
 	public static var botTxtFade:Bool = true;
 	public static var pauseMusic:String = 'Tea Time';
 	public static var daMenuMusic:String = 'Default';
@@ -88,7 +87,6 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var tipTexts:Bool = true;
 	public static var discordRPC:Bool = true;
 	public static var peOGCrash:Bool = false;
-	public static var fpsBorder:Bool = false;
 
 	//Graphics
 	public static var lowQuality:Bool = false;
@@ -99,6 +97,7 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	public static var noteSpawnTime:Float = 1;
 	public static var resolution:String = '1280x720';
 	public static var framerate:Int = 60;
+	public static var uncappedFPS:Bool = false;
 
 	//Optimization
 	public static var charsAndBG:Bool = true;
@@ -123,7 +122,6 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 	//Unused
 	public static var cursing:Bool = true;
 	public static var violence:Bool = true;
-	public static var crossFadeData:Array<Dynamic> = ['Default', 'Healthbar', [255, 255, 255], 0.3, 0.35];
 	public static var noPausing:Bool = false;
 
 	//Note Colors
@@ -255,8 +253,7 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 		'volume_down'	=> [NUMPADMINUS, MINUS],
 
 		'debug_1'		=> [SEVEN, NONE],
-		'debug_2'		=> [EIGHT, NONE],
-		'taunt'		    => [SPACE, NONE]
+		'debug_2'		=> [EIGHT, NONE]
 	];
 	public static var defaultKeys:Map<String, Array<FlxKey>> = null;
 
@@ -316,21 +313,21 @@ class ClientPrefs { //default settings if it can't find a save file containing y
 					var flxProp:Dynamic = Reflect.field(FlxG.save.data, field);
 					Reflect.setField(ClientPrefs, field, (flxProp != null ? flxProp : defaultValue));
 
-					if (field == "showFPS" && Main.fpsVar != null)
-						Main.fpsVar.visible = showFPS;
-
-					if (field == "framerate")
+					switch(field)
 					{
-						if (framerate > FlxG.drawFramerate)
-						{
-							FlxG.updateFramerate = framerate;
-							FlxG.drawFramerate = framerate;
-						}
-						else
-						{
+						case "showFPS":
+							if (Main.fpsVar != null) Main.fpsVar.visible = showFPS;
+						case "framerate":
 							FlxG.drawFramerate = framerate;
 							FlxG.updateFramerate = framerate;
-						}
+						case "uncappedFPS":
+							var fps = (uncappedFPS ? 1000000 : framerate);
+							FlxG.drawFramerate = fps;
+							FlxG.updateFramerate = fps;
+						case "fpsOutline":
+							Main.fpsVar.applyOutline(fpsOutline);
+
+						default:
 					}
 				}
 			}

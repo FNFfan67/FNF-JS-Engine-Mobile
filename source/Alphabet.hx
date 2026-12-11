@@ -200,7 +200,6 @@ class Alphabet extends FlxSpriteGroup
 				var spaceChar:Bool = (character == " " || (bold && character == "_"));
 				if (spaceChar) consecutiveSpaces++;
 
-				var isAlphabet:Bool = AlphaCharacter.isTypeAlphabet(character.toLowerCase());
 				if (AlphaCharacter.allLetters.exists(character.toLowerCase()) && (!bold || !spaceChar))
 				{
 					if (consecutiveSpaces > 0)
@@ -273,6 +272,8 @@ class AlphaCharacter extends FlxSprite
 	//public static var symbols:String = "|~#$%()*+-:;<=>@[]^_.,'!?";
 
 	public var image(default, set):String;
+
+	public static var cachedFrames:Map<String, FlxAtlasFrames> = new Map();
 
 	public static var allLetters:Map<String, Null<Letter>> = [
 		//alphabet
@@ -389,13 +390,13 @@ class AlphaCharacter extends FlxSprite
 			if(curLetter != null && curLetter.anim != null) alphaAnim = curLetter.anim;
 
 			var anim:String = alphaAnim + suffix;
-			animation.addByPrefix(anim, anim, 24);
+			if (animation.getByName(anim) == null) animation.addByPrefix(anim, anim, 24);
 			animation.play(anim, true);
 			if(animation.curAnim == null)
 			{
 				if(suffix != ' bold') suffix = ' normal';
 				anim = 'question' + suffix;
-				animation.addByPrefix(anim, anim, 24);
+				if (animation.getByName(anim) == null) animation.addByPrefix(anim, anim, 24);
 				animation.play(anim, true);
 			}
 		}
@@ -412,12 +413,25 @@ class AlphaCharacter extends FlxSprite
 			|| (ascii >= 248 && ascii <= 255);
 	}
 
+	private static function getCachedFrames(name:String):FlxAtlasFrames
+	{
+		if (cachedFrames.exists(name))
+		{
+			var cached:FlxAtlasFrames = cachedFrames.get(name);
+			if (cached != null && cached.parent != null && cached.parent == Paths.image(name))
+				return cached;
+		}
+		var atlas:FlxAtlasFrames = Paths.getSparrowAtlas(name);
+		cachedFrames.set(name, atlas);
+		return atlas;
+	}
+
 	private function set_image(name:String)
 	{
 		if(frames == null) //first setup
 		{
 			image = name;
-			frames = Paths.getSparrowAtlas(name);
+			frames = getCachedFrames(name);
 			return name;
 		}
 
@@ -427,14 +441,14 @@ class AlphaCharacter extends FlxSprite
 			lastAnim = animation.name;
 		}
 		image = name;
-		frames = Paths.getSparrowAtlas(name);
+		frames = getCachedFrames(name);
 		this.scale.x = parent.scaleX;
 		this.scale.y = parent.scaleY;
 		alignOffset = 0;
 
 		if (lastAnim != null)
 		{
-			animation.addByPrefix(lastAnim, lastAnim, 24);
+			if (animation.getByName(lastAnim) == null) animation.addByPrefix(lastAnim, lastAnim, 24);
 			animation.play(lastAnim, true);
 
 			updateHitbox();
@@ -446,7 +460,6 @@ class AlphaCharacter extends FlxSprite
 	{
 		if (animation.curAnim == null)
 		{
-			trace(character);
 			return;
 		}
 

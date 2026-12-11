@@ -22,17 +22,20 @@ import openfl.events.Event;
 import openfl.events.IOErrorEvent;
 import openfl.net.FileReference;
 
+<<<<<<< HEAD
 #if MODS_ALLOWED
 #end
 
 /**
 	*DEBUG MODE
  */
+=======
+>>>>>>> upstream/main
 class CharacterEditorState extends MusicBeatState
 {
 	var music:EditingMusic;
 	var char:Character;
-	var ghostChar:FlxSprite;
+	var ghostChar:Character;
 	var animateGhost:FlxAnimate;
 	var animateGhostImage:String;
 	var bgLayer:FlxTypedGroup<FlxSprite>;
@@ -127,7 +130,7 @@ class CharacterEditorState extends MusicBeatState
 		add(leHealthIcon);
 		leHealthIcon.cameras = [camHUD];
 
-		ghostChar = new FlxSprite();
+		ghostChar = new Character(0, 0, _char, char.isPlayer);
 		ghostChar.visible = false;
 		ghostChar.alpha = ghostAlpha;
 		ghostLayer.add(ghostChar);
@@ -173,6 +176,7 @@ class CharacterEditorState extends MusicBeatState
 		var tabs = [
 			{name: 'Character', label: 'Character'},
 			{name: 'Animations', label: 'Animations'},
+			{name: 'Crossfades', label: 'Crossfades'},
 			{name: 'Misc', label: 'Misc'},
 		];
 		UI_characterbox = new FlxUITabMenu(null, tabs, true);
@@ -190,6 +194,7 @@ class CharacterEditorState extends MusicBeatState
 		addGhostUI();
 		addCharacterUI();
 		addAnimationsUI();
+		addCrossfadesUI();
 		addMiscUI();
 
 		UI_box.selected_tab_id = 'Settings';
@@ -442,11 +447,9 @@ class CharacterEditorState extends MusicBeatState
 		{
 			char.isPlayer = !char.isPlayer;
 			char.flipX = (char.originalFlipX != char.isPlayer);
-			if(check_player != null) check_player.checked = char.isPlayer;
 		}
+		if(check_player != null) check_player.checked = char.isPlayer;
 		char.debugMode = true;
-
-		char.setPosition(char.positionArray[0] + OFFSET_X + 100, char.positionArray[1]);
 
 		if(pos > -1) charLayer.insert(pos, char);
 		else charLayer.add(char);
@@ -481,7 +484,6 @@ class CharacterEditorState extends MusicBeatState
 					if(animateGhost == null) //If I created the animateGhost on create() and you didn't load an atlas, it would crash the game on destroy, so we create it here
 					{
 						animateGhost = new FlxAnimate(ghostChar.x, ghostChar.y);
-						animateGhost.showPivot = false;
 						insert(members.indexOf(ghostChar), animateGhost);
 						animateGhost.active = false;
 					}
@@ -494,7 +496,7 @@ class CharacterEditorState extends MusicBeatState
 					else
 						animateGhost.anim.addBySymbol('anim', myAnim.name, 0, false);
 
-					animateGhost.anim.play('anim', true, false, char.atlas.anim.curFrame);
+					animateGhost.anim.play('anim', true, false, char.atlas.anim.curAnim.curFrame);
 					animateGhost.anim.pause();
 
 					animateGhostImage = char.imageFile;
@@ -554,7 +556,7 @@ class CharacterEditorState extends MusicBeatState
 
 		for (i in tab_group.members)
 			i.cameras = [camMenu];
-		
+
 		UI_box.addGroup(tab_group);
 	}
 
@@ -565,7 +567,7 @@ class CharacterEditorState extends MusicBeatState
 		tab_group.name = "Settings";
 
 		check_player = new FlxUICheckBox(10, 60, null, null, "Playable Character", 100);
-		check_player.checked = _char.startsWith('bf');
+		check_player.checked = char.isPlayer;
 		check_player.callback = function()
 		{
 			char.isPlayer = !char.isPlayer;
@@ -578,8 +580,9 @@ class CharacterEditorState extends MusicBeatState
 		charDropDown = new FlxUIDropDownMenuCustom(10, 30, FlxUIDropDownMenuCustom.makeStrIdLabelArray([''], true), function(character:String)
 		{
 			_char = characterList[Std.parseInt(character)];
-			check_player.checked = _char.startsWith('bf');
-			addCharacter(true);
+			addCharacter();
+			updatePointerPos();
+			reloadBGs();
 			updatePresence();
 			reloadCharacterDropDown();
 		});
@@ -837,6 +840,60 @@ class CharacterEditorState extends MusicBeatState
 		UI_characterbox.addGroup(tab_group);
 	}
 
+	var trailLengthStepper:FlxUINumericStepper;
+	var trailDelayStepper:FlxUINumericStepper;
+	var trailAlphaStepper:FlxUINumericStepper;
+	var trailDiffStepper:FlxUINumericStepper;
+
+	var flixelTrailCheckBox:FlxUICheckBox;
+
+	function addCrossfadesUI()
+	{
+		var tab_group = new FlxUI(null, UI_box);
+		tab_group.name = "Crossfades";
+
+		flixelTrailCheckBox = new FlxUICheckBox(15, 60, null, null, "Trail", 50);
+		flixelTrailCheckBox.checked = char.flixelTrail;
+		flixelTrailCheckBox.callback = function()
+		{
+			char.flixelTrail = false;
+			if (flixelTrailCheckBox.checked)
+			{
+				char.flixelTrail = true;
+			}
+			char.flixelTrail = flixelTrailCheckBox.checked;
+			ghostChar.flixelTrail = char.flixelTrail;
+		};
+
+		trailLengthStepper = new FlxUINumericStepper(flixelTrailCheckBox.x + 60, flixelTrailCheckBox.y, 1, 4, 1, 24, 1);
+		if (Reflect.getProperty(trailLengthStepper, 'name') == null)
+			Reflect.setProperty(trailLengthStepper, 'name', 'trailLengthStepper');
+		trailDelayStepper = new FlxUINumericStepper(trailLengthStepper.x + 70, flixelTrailCheckBox.y, 1, 24, 0, 90, 1);
+		if (Reflect.getProperty(trailDelayStepper, 'name') == null)
+			Reflect.setProperty(trailDelayStepper, 'name', 'trailDelayStepper');
+		trailAlphaStepper = new FlxUINumericStepper(trailDelayStepper.x + 70, flixelTrailCheckBox.y, 0.1, 0.3, 0, 1, 3);
+		if (Reflect.getProperty(trailAlphaStepper, 'name') == null)
+			Reflect.setProperty(trailAlphaStepper, 'name', 'trailAlphaStepper');
+		trailDiffStepper = new FlxUINumericStepper(trailAlphaStepper.x + 70, flixelTrailCheckBox.y, 0.05, 0.069, 0, 1, 4);
+		if (Reflect.getProperty(trailDiffStepper, 'name') == null)
+			Reflect.setProperty(trailDiffStepper, 'name', 'trailDiffStepper');
+
+		tab_group.add(new FlxText(trailLengthStepper.x, trailLengthStepper.y - 18, 0, 'Trail Length:'));
+		tab_group.add(new FlxText(trailDelayStepper.x, trailDelayStepper.y - 18, 0, 'Trail Delay:'));
+		tab_group.add(new FlxText(trailAlphaStepper.x, trailAlphaStepper.y - 18, 0, 'Trail Alpha:'));
+		tab_group.add(new FlxText(trailDiffStepper.x, trailDiffStepper.y - 18, 0, 'Trail Diff:'));
+		tab_group.add(trailLengthStepper);
+		tab_group.add(trailDelayStepper);
+		tab_group.add(trailAlphaStepper);
+		tab_group.add(trailDiffStepper);
+		tab_group.add(flixelTrailCheckBox);
+
+		for (i in tab_group.members)
+			i.cameras = [camMenu];
+		
+		UI_characterbox.addGroup(tab_group);
+	}
+
 	var animationDropDown:FlxUIDropDownMenuCustom;
 	var animationInputText:FlxUIInputText;
 	var animationNameInputText:FlxUIInputText;
@@ -893,7 +950,7 @@ class CharacterEditorState extends MusicBeatState
 					if(char.animOffsets.exists(animationInputText.text))
 					{
 						if(!char.isAnimateAtlas) char.animation.remove(animationInputText.text);
-						else @:privateAccess char.atlas.anim.animsMap.remove(animationInputText.text);
+						else char.atlas.anim.remove(animationInputText.text);
 					}
 					char.animationsArray.remove(anim);
 				}
@@ -922,7 +979,7 @@ class CharacterEditorState extends MusicBeatState
 					if(char.hasAnimation(anim.anim))
 					{
 						if(!char.isAnimateAtlas) char.animation.remove(anim.anim);
-						else @:privateAccess char.atlas.anim.animsMap.remove(anim.anim);
+						else char.atlas.anim.remove(anim.anim);
 						char.animOffsets.remove(anim.anim);
 						char.animationsArray.remove(anim);
 					}
@@ -1043,6 +1100,26 @@ class CharacterEditorState extends MusicBeatState
 				char.healthColorArray[2] = Math.round(healthColorStepperB.value);
 				if (barToUse == 1) healthBarBG.color = FlxColor.fromRGB(char.healthColorArray[0], char.healthColorArray[1], char.healthColorArray[2]);
 			}
+			else if(sender == trailLengthStepper)
+			{
+				char.trailLength = Std.int(trailLengthStepper.value);
+				ghostChar.trailLength = char.trailLength;
+			}
+			else if(sender == trailDelayStepper)
+			{
+				char.trailDelay = Std.int(sender.value);
+				ghostChar.trailDelay = char.trailDelay;
+			}
+			else if(sender == trailAlphaStepper)
+			{
+				char.trailLength = Std.int(trailAlphaStepper.value);
+				ghostChar.trailAlpha = char.trailAlpha;
+			}
+			else if(sender == trailDiffStepper)
+			{
+				char.trailLength = Std.int(trailDiffStepper.value);
+				ghostChar.trailDiff = char.trailDiff;
+			}
 		}
 	}
 
@@ -1059,7 +1136,6 @@ class CharacterEditorState extends MusicBeatState
 		if(Paths.fileExists('images/' + char.imageFile + '/Animation.json', TEXT))
 		{
 			char.atlas = new FlxAnimate();
-			char.atlas.showPivot = false;
 			try
 			{
 				Paths.loadAnimateAtlas(char.atlas, char.imageFile);
@@ -1189,6 +1265,11 @@ class CharacterEditorState extends MusicBeatState
 			vocalsInputText.text = char.vocalsFile != null ? char.vocalsFile : '';
 			singDurationStepper.value = char.singDuration;
 			scaleStepper.value = char.jsonScale;
+			trailLengthStepper.value = char.trailLength;
+			trailDelayStepper.value = char.trailDelay;
+			trailAlphaStepper.value = char.trailAlpha;
+			trailDiffStepper.value = char.trailDiff;
+			flixelTrailCheckBox.checked = char.flixelTrail;
 			flipXCheckBox.checked = char.originalFlipX;
 			noAntialiasingCheckBox.checked = char.noAntialiasing;
 			resetHealthBarColor();
@@ -1247,32 +1328,18 @@ class CharacterEditorState extends MusicBeatState
 	}
 
 	function reloadCharacterDropDown() {
-		var charsLoaded:Map<String, Bool> = new Map();
-
-		#if MODS_ALLOWED
-		characterList = [];
-		var directories:Array<String> = [Paths.mods('characters/'), Paths.mods(Paths.currentModDirectory + '/characters/'), Paths.getPreloadPath('characters/')];
-		for(mod in Paths.getGlobalMods())
-			directories.push(Paths.mods(mod + '/characters/'));
-		for (i in 0...directories.length) {
-			var directory:String = directories[i];
-			if(FileSystem.exists(directory)) {
-				for (file in FileSystem.readDirectory(directory)) {
-					var path = haxe.io.Path.join([directory, file]);
-					if (!sys.FileSystem.isDirectory(path) && file.endsWith('.json')) {
-						var charToCheck:String = file.substr(0, file.length - 5);
-						if(!charsLoaded.exists(charToCheck)) {
-							characterList.push(charToCheck);
-							charsLoaded.set(charToCheck, true);
-						}
-					}
+		characterList = Mods.mergeAllTextsNamed('data/characterList.txt');
+		var foldersToCheck:Array<String> = Mods.directoriesWithFile(Paths.getPreloadPath(), 'characters/');
+		for (folder in foldersToCheck)
+			for (file in FileSystem.readDirectory(folder))
+				if(file.toLowerCase().endsWith('.json'))
+				{
+					var charToCheck:String = file.substr(0, file.length - 5);
+					if(!characterList.contains(charToCheck))
+						characterList.push(charToCheck);
 				}
-			}
-		}
-		#else
-		characterList = CoolUtil.coolTextFile(Paths.txt('characterList'));
-		#end
 
+		if(characterList.length < 1) characterList.push('');
 		charDropDown.setData(FlxUIDropDownMenuCustom.makeStrIdLabelArray(characterList, true));
 		charDropDown.selectedLabel = _char;
 	}
@@ -1286,7 +1353,7 @@ class CharacterEditorState extends MusicBeatState
 	}
 
 	function updatePresence() {
-		#if desktop
+		#if DISCORD_ALLOWED
 		// Updating Discord Rich Presence
 		DiscordClient.changePresence("Character Editor", "Character: " + _char, leHealthIcon.getCharacter());
 		#end
@@ -1342,7 +1409,6 @@ class CharacterEditorState extends MusicBeatState
 			}
 
 			var shiftMult:Float = 1;
-			var ctrlMult:Float = 1;
 			var shiftMultBig:Float = 1;
 			if(FlxG.keys.pressed.SHIFT #if MOBILE_CONTROLS_ALLOWED || mobileButtonPressed('C') #end)
 			{
@@ -1447,15 +1513,15 @@ class CharacterEditorState extends MusicBeatState
 				}
 				var frames:Int = -1;
 				var length:Int = -1;
-				if(!char.isAnimateAtlas && char.animation.curAnim != null)
-				{
+				if (!char.isAnimateAtlas && char.animation.curAnim != null) {
 					frames = char.animation.curAnim.curFrame;
 					length = char.animation.curAnim.numFrames;
-				}
-				else if(char.isAnimateAtlas && char.atlas.anim != null)
-				{
-					frames = char.atlas.anim.curFrame;
-					length = char.atlas.anim.length;
+				} else if (char.isAnimateAtlas && char.atlas.anim != null) {
+					final curAnim = char.atlas.anim.curAnim;
+					if (curAnim != null) {
+						frames = curAnim.curFrame;
+						length = curAnim.numFrames;
+					}
 				}
 
 				if(length >= 0)
@@ -1470,13 +1536,12 @@ class CharacterEditorState extends MusicBeatState
 						{
 							frames = FlxMath.wrap(frames + Std.int(isLeft ? -shiftMult : shiftMult), 0, length-1);
 							if(!char.isAnimateAtlas) char.animation.curAnim.curFrame = frames;
-							else char.atlas.anim.curFrame = frames;
+							else char.atlas.anim.curAnim.curFrame = frames;
 							holdingFrameElapsed -= 0.1;
 						}
 					}
 
 					txt = 'Frames: ( $frames / ${length-1} )';
-					//if(character.animation.curAnim.paused) txt += ' - PAUSED';
 					clr = FlxColor.WHITE;
 				}
 			}
@@ -1496,29 +1561,12 @@ class CharacterEditorState extends MusicBeatState
 				helpTexts.visible = helpBg.visible;
 			}
 		}
-		//camMenu.zoom = FlxG.camera.zoom;
 		ghostChar.setPosition(char.x, char.y);
 		super.update(elapsed);
 		music.update(elapsed);
 	}
 
 	var _file:FileReference;
-	/*private function saveOffsets()
-	{
-		var data:String = '';
-		for (anim => offsets in char.animOffsets) {
-			data += anim + ' ' + offsets[0] + ' ' + offsets[1] + '\n';
-		}
-
-		if (data.length > 0)
-		{
-			_file = new FileReference();
-			_file.addEventListener(Event.COMPLETE, onSaveComplete);
-			_file.addEventListener(Event.CANCEL, onSaveCancel);
-			_file.addEventListener(IOErrorEvent.IO_ERROR, onSaveError);
-			_file.save(data, _char + "Offsets.txt");
-		}
-	}*/
 
 	function onSaveComplete(_):Void
 	{

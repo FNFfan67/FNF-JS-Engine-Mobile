@@ -6,7 +6,7 @@ import shaders.RGBPalette;
 class StrumNote extends FlxSprite
 {
 	public var rgbShader:RGBShaderReference;
-    	public var notes_angle:Null<Float> = null;
+	public var notes_angle:Null<Float> = null;
 	public var resetAnim:Float = 0;
 	public var noteData:Int = 0;
 	public var direction:Float = 90;//plan on doing scroll directions soon -bb
@@ -180,8 +180,9 @@ class StrumNote extends FlxSprite
 			if (noteskin != null && noteskin.length > 0) texture = "noteskins/" + noteskin;
 			else texture = "noteskins/NOTE_assets" + Note.getNoteSkinPostfix();
 	}
+
 	public function updateRGBColors(?r:FlxColor, ?g:FlxColor, ?b:FlxColor) {
-        if (rgbShader != null)
+        if (rgbShader != null && useRGBShader)
 		{
 			rgbShader.r = r;
 			rgbShader.g = g;

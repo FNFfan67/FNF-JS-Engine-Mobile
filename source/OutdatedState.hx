@@ -54,7 +54,7 @@ class OutdatedState extends MusicBeatState
 		add(changelog);
 
 		updateText = new FlxText(0, 10, FlxG.width,
-			"Press SPACE to view the full changelog, ENTER to update or ESCAPE to ignore this!"
+			"Press SPACE/ENTER to go to GitHub to update, or ESCAPE to ignore this!"
 			,24);
 		updateText.setFormat("VCR OSD Mono", 24, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 			updateText.y = 710 - updateText.height;
@@ -68,18 +68,10 @@ class OutdatedState extends MusicBeatState
 
 	override function update(elapsed:Float)
 	{
-		checker.x += 0.45 / (ClientPrefs.framerate / 60);
-		checker.y += (0.16 / (ClientPrefs.framerate / 60));
+		checker.x += 0.45 * (elapsed * 60);
+		checker.y += 0.16 * (elapsed * 60);
 		if(!leftState) {
-			if (FlxG.keys.justPressed.ENTER) {
-				leftState = true;
-				#if windows
-				FlxG.switchState(UpdateState.new);
-				#else
-				CoolUtil.browserLoad("https://github.com/JordanSantiagoYT/FNF-JS-Engine/releases/latest");
-				#end
-			}
-			if (FlxG.keys.justPressed.SPACE) {
+			if (FlxG.keys.justPressed.ENTER || FlxG.keys.justPressed.SPACE) {
 				CoolUtil.browserLoad("https://github.com/JordanSantiagoYT/FNF-JS-Engine/releases/latest");
 			}
 			else if(controls.BACK) {

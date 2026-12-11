@@ -1,22 +1,23 @@
-name: Close inactive issues
+name: Lock Closed Threads
+
 on:
-  schedule:
-    - cron: "30 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+  discussions: write
 
 jobs:
-  close-issues:
+  lock:
     runs-on: ubuntu-latest
-    permissions:
-      issues: write
-      pull-requests: write
     steps:
-      - uses: actions/stale@v5
+      - uses: dessant/lock-threads@v6
         with:
-          days-before-issue-stale: 30
-          days-before-issue-close: 7
-          stale-issue-label: "stale"
-          stale-issue-message: "This issue is stale because it has been open for 30 days with no activity."
-          close-issue-message: "This issue was closed because it has been inactive for 7 days since being marked as stale."
-          days-before-pr-stale: -1
-          days-before-pr-close: -1
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
+          issue-inactive-days: '0'
+          pr-inactive-days: '0'
+          discussion-inactive-days: '0'
+          issue-lock-reason: 'resolved'
+          pr-lock-reason: 'resolved'
+          discussion-lock-reason: 'resolved'

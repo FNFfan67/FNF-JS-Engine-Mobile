@@ -7,8 +7,6 @@ import flixel.input.gamepad.FlxGamepad;
 import flixel.input.keyboard.FlxKey;
 import openfl.Assets;
 import openfl.display.BitmapData;
-#if VIDEOS_ALLOWED
-#end
 
 typedef TitleData =
 {
@@ -68,11 +66,11 @@ class TitleState extends MusicBeatState
     swagShader = new ColorSwap();
     super.create();
 
-    #if (CHECK_FOR_UPDATES)
+    #if CHECK_FOR_UPDATES
     if (ClientPrefs.checkForUpdates && !closedState && !Main.askedToUpdate)
     {
       trace('Checking for a update...');
-      var http = new haxe.Http("https://raw.githubusercontent.com/JordanSantiagoYT/FNF-JS-Engine/main/THECHANGELOG.md");
+      final http = new haxe.Http("https://raw.githubusercontent.com/JordanSantiagoYT/FNF-JS-Engine/main/THECHANGELOG.md");
       var returnedData:Array<String> = [];
 
       http.onData = function(data:String) {
@@ -84,7 +82,9 @@ class TitleState extends MusicBeatState
         updateVersion = returnedData[0];
         final curVersion:String = MainMenuState.psychEngineJSVersion.trim();
         final cleanVersion:String = curVersion.split(" (")[0]; // Removes everything after " ("
+		#if debug
         trace(cleanVersion);
+		#end
         trace('Current version online: ' + updateVersion + ', your version: ' + cleanVersion);
         if (updateVersion != cleanVersion && CoolUtil.isVersionNewer(updateVersion, cleanVersion))
         {
@@ -116,10 +116,6 @@ class TitleState extends MusicBeatState
 
     if (!initialized)
     {
-      if (FlxG.save.data != null && FlxG.save.data.fullscreen)
-      {
-        FlxG.fullscreen = FlxG.save.data.fullscreen;
-      }
       persistentUpdate = true;
       persistentDraw = true;
       #if MOBILE_CONTROLS_ALLOWED
@@ -139,11 +135,7 @@ class TitleState extends MusicBeatState
     }
 
     FlxG.mouse.visible = false;
-    #if FREEPLAY
-    FlxG.switchState(FreeplayState.new);
-    #elseif CHARTING
-    FlxG.switchState(ChartingState.new);
-    #else
+
     if (FlxG.save.data.flashing == null && !FlashingState.leftState)
     {
       FlxTransitionableState.skipNextTransIn = true;
@@ -160,7 +152,6 @@ class TitleState extends MusicBeatState
         });
       }
     }
-    #end
   }
 
   var logoBl:FlxSprite;
@@ -178,7 +169,7 @@ class TitleState extends MusicBeatState
 
     switch (ClientPrefs.daMenuMusic) // change this if you're making a source mod, like add your own or something
     {
-      case 'Mashup' | 'VS Impostor' | 'VS Nonsense V2':
+      case 'Mashup' | 'VS Impostor':
         Conductor.changeBPM(102);
       case 'Dave & Bambi':
         Conductor.changeBPM(148);
@@ -229,23 +220,7 @@ class TitleState extends MusicBeatState
     logoBl.shader = swagShader.shader;
 
     titleText = new FlxSprite(titleJSON.startx, titleJSON.starty);
-    #if (desktop && MODS_ALLOWED)
-    var path = "mods/" + Paths.currentModDirectory + "/images/titleEnter.png";
-    // trace(path, FileSystem.exists(path));
-    if (!FileSystem.exists(path))
-    {
-      path = "mods/images/titleEnter.png";
-    }
-    // trace(path, FileSystem.exists(path));
-    if (!FileSystem.exists(path))
-    {
-      path = "assets/images/titleEnter.png";
-    }
-    // trace(path, FileSystem.exists(path));
-    titleText.frames = FlxAtlasFrames.fromSparrow(BitmapData.fromFile(path), File.getContent(StringTools.replace(path, ".png", ".xml")));
-    #else
-    titleText.frames = Paths.getSparrowAtlas('titleEnter');
-    #end
+	titleText.frames = Paths.getSparrowAtlas('titleEnter');
     var animFrames:Array<FlxFrame> = [];
     @:privateAccess {
       titleText.animation.findByPrefix(animFrames, "ENTER IDLE");
@@ -455,28 +430,17 @@ class TitleState extends MusicBeatState
       switch (sickBeats)
       {
         case 1:
+          FlxG.sound.music.time = 0;
           FlxG.sound.music.fadeIn(4, 0, 0.7);
         case 2:
-          #if PSYCH_WATERMARKS
           createCoolText(['JS Engine by'], 15);
-          #else
-          createCoolText(['ninjamuffin99', 'phantomArcade', 'kawaisprite', 'evilsk8er']);
-          #end
         case 4:
-          #if PSYCH_WATERMARKS
           addMoreText('Jordan Santiago', 15);
           addMoreText('Moxie', 15);
-          #else
-          addMoreText('present');
-          #end
         case 5:
           deleteCoolText();
         case 6:
-          #if PSYCH_WATERMARKS
           createCoolText(['Not associated', 'with'], -40);
-          #else
-          createCoolText(['In association', 'with'], -40);
-          #end
         case 8:
           addMoreText('newgrounds', -40);
           ngSpr.visible = true;

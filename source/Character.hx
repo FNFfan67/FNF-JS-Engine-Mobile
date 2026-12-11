@@ -19,6 +19,14 @@ typedef CharacterFile = {
 	var flip_x:Bool;
 	var no_antialiasing:Bool;
 	var healthbar_colors:Array<Int>;
+
+	@:optional var trail_length:Null<Int>;
+	@:optional var trail_delay:Null<Int>;
+	@:optional var trail_alpha:Null<Float>;
+	@:optional var trail_diff:Null<Float>;
+
+	@:optional var flixel_trail:Bool;
+
 	@:optional var noteskin:String;
 	@:optional var vocals_file:String;
 
@@ -52,14 +60,16 @@ class Character extends FlxSprite
 	public var colorTween:FlxTween;
 	public var holdTimer:Float = 0;
 	public var heyTimer:Float = 0;
-	var playState:PlayState;
 	public var specialAnim:Bool = false;
 	public var animationNotes:Array<Dynamic> = [];
 	public var stunned:Bool = false;
-	public var singDuration:Float = 4; //Multiplier of how long a character holds the sing pose
+	public var singDuration:Float = 4; //Multiplier of how long a character holds the sing pose 
 	public var idleSuffix:String = '';
 	public var danceIdle:Bool = false; //Character use "danceLeft" and "danceRight" instead of "idle"
 	public var skipDance:Bool = false;
+
+	//Conductor step crochet multiplier. 
+	public var holdTimerLimit:Float = 0.0011;
 
 	public var healthIcon:String = 'face';
 	public var animationsArray:Array<AnimArray> = [];
@@ -91,6 +101,13 @@ class Character extends FlxSprite
 	public var editorIsPlayer:Null<Bool> = null;
 	public var healthColorArray:Array<Int> = [255, 0, 0];
 
+	public var trailLength:Null<Int> = 4;
+	public var trailDelay:Null<Int> = 24;
+	public var trailAlpha:Null<Float> = 0.3;
+	public var trailDiff:Null<Float> = 0.069;
+
+	public var flixelTrail:Bool = false;
+
 	public static var DEFAULT_CHARACTER:String = 'bf'; //In case a character is missing, it will use BF on its place
 	public function new(x:Float, y:Float, ?character:String = 'bf', ?isPlayer:Bool = false, ?isDeathCharacter:Bool = false)
 	{
@@ -100,7 +117,6 @@ class Character extends FlxSprite
 		curCharacter = character;
 		this.isPlayer = isPlayer;
 		antialiasing = ClientPrefs.globalAntialiasing;
-		var library:String = null;
 		switch (curCharacter)
 		{
 			//case 'your character name in case you want to hardcode them instead':
@@ -160,8 +176,8 @@ class Character extends FlxSprite
 	public function loadCharacterFile(json:CharacterFile)
 	{
 		isAnimateAtlas = false;
-		
-		#if flxanimate
+
+		#if flixel_animate
 		if (Paths.fileExists('images/' + json.image + '/Animation.json', TEXT))
 			isAnimateAtlas = true;
 		#end
@@ -173,11 +189,10 @@ class Character extends FlxSprite
 		{
 			frames = Paths.getMultiAtlas(json.image.split(','));
 		}
-		#if flxanimate
+		#if flixel_animate
 		else
 		{
 			atlas = new FlxAnimate();
-			atlas.showPivot = false;
 			try
 			{
 				Paths.loadAnimateAtlas(atlas, json.image);
@@ -204,6 +219,14 @@ class Character extends FlxSprite
 		healthIcon = json.healthicon;
 		singDuration = json.sing_duration;
 		flipX = !!json.flip_x;
+
+		trailLength = json.trail_length;
+		trailDelay = json.trail_delay;
+		trailAlpha = json.trail_alpha;
+		trailDiff = json.trail_diff;
+
+		flixelTrail = json.flixel_trail;
+
 		if(json.no_antialiasing) {
 			antialiasing = false;
 			noAntialiasing = true;
@@ -243,7 +266,7 @@ class Character extends FlxSprite
 					else
 						animation.addByPrefix(animAnim, animName, animFps, animLoop);
 				}
-				#if flxanimate
+				#if flixel_animate
 				else
 				{
 					if(animIndices != null && animIndices.length > 0)
@@ -257,7 +280,7 @@ class Character extends FlxSprite
 					addOffset(anim.anim, anim.offsets[0], anim.offsets[1]);
 				}
 			}
-			#if flxanimate
+			#if flixel_animate
 			if(isAnimateAtlas) copyAtlasValues();
 			#end
 		}
@@ -270,8 +293,7 @@ class Character extends FlxSprite
 
 		if(isAnimateAtlas) atlas.update(elapsed);
 
-		if(debugMode || (!isAnimateAtlas && animation.curAnim == null) || (isAnimateAtlas && atlas.anim.curSymbol == null))
-		{
+		if (debugMode || (!isAnimateAtlas && animation.curAnim == null) || (isAnimateAtlas && !atlas.isAnimate)) {
 			super.update(elapsed);
 			return;
 		}
@@ -288,13 +310,15 @@ class Character extends FlxSprite
 				}
 				heyTimer = 0;
 			}
-		} else if(specialAnim && isAnimationFinished())
+		} 
+		else if(specialAnim && isAnimationFinished())
 		{
 			specialAnim = false;
 			dance();
 		}
 		else if (getAnimationName().endsWith('miss') && isAnimationFinished())
 		{
+			trace('character dancing after miss');
 			dance();
 			finishAnimation();
 		}
@@ -314,39 +338,29 @@ class Character extends FlxSprite
 				if(isAnimationFinished()) playAnim(animation.curAnim.name, false, false, animation.curAnim.frames.length - 3);
 		}
 
-		if (!isPlayer)
+		if (getAnimationName().startsWith('sing')) 
+			holdTimer += elapsed;
+		else 
+			holdTimer = 0;
+		
+		if (holdTimer >= Conductor.stepCrochet
+			* (holdTimerLimit / (PlayState.instance?.playbackRate ?? 1))
+			* singDuration
+			* (PlayState.instance?.singDurMult ?? 1))
 		{
-			if (!PlayState.opponentChart || curCharacter.startsWith('gf')) {
-				if (getAnimationName().startsWith('sing')) holdTimer += elapsed;
-
-				if (holdTimer >= Conductor.stepCrochet * (0.0011 / (FlxG.sound.music != null ? FlxG.sound.music.pitch : 1)) * singDuration * (PlayState.instance != null ? PlayState.instance.singDurMult : 1))
-				{
-					dance();
-					holdTimer = 0;
-				}
-			} else {
-				if (getAnimationName().startsWith('sing'))
-				{
-					holdTimer += elapsed;
-				}
-				else
-					holdTimer = 0;
-
-				if (getAnimationName().endsWith('miss') && isAnimationFinished() && !debugMode)
-					dance();
-			}
+			dance();
+			holdTimer = 0;
 		}
 
-
 		anim = getAnimationName();
-		if(isAnimationFinished() && animOffsets.exists('$anim-loop'))
+		if(isAnimationFinished() && hasAnimation('$anim-loop'))
 			playAnim('$anim-loop');
 
 		super.update(elapsed);
 	}
 
 	inline public function isAnimationNull():Bool
-		return !isAnimateAtlas ? (animation.curAnim == null) : (atlas.anim.curSymbol == null);
+		return !isAnimateAtlas ? (animation.curAnim == null) : !atlas.isAnimate;
 
 	var _lastPlayedAnimation:String;
 	inline public function getAnimationName():String
@@ -365,7 +379,7 @@ class Character extends FlxSprite
 		if(isAnimationNull()) return;
 
 		if(!isAnimateAtlas) animation.curAnim.finish();
-		else atlas.anim.curFrame = atlas.anim.length - 1;
+		else atlas.anim.curAnim.curFrame = atlas.anim.curAnim.numFrames - 1;
 	}
 
 	public function hasAnimation(anim:String):Bool
@@ -377,7 +391,7 @@ class Character extends FlxSprite
 	private function get_animPaused():Bool
 	{
 		if(isAnimationNull()) return false;
-		return !isAnimateAtlas ? animation.curAnim.paused : atlas.anim.isPlaying;
+		return !isAnimateAtlas ? animation.curAnim.paused : atlas.anim.paused;
 	}
 	private function set_animPaused(value:Bool):Bool
 	{
@@ -394,25 +408,21 @@ class Character extends FlxSprite
 
 	public var danced:Bool = false;
 
-	/**
-	 * FOR GF DANCING SHIT
-	 */
 	public function dance()
 	{
-		if (!debugMode && !skipDance && !specialAnim)
-		{
-			if(danceIdle)
-			{
-				danced = !danced;
+		if (debugMode || specialAnim || skipDance) return;
 
-				if (danced)
-					inline playAnim('danceRight' + idleSuffix);
-				else
-					inline playAnim('danceLeft' + idleSuffix);
-			}
-			else if(animation.getByName('idle' + idleSuffix) != null) {
-					inline playAnim('idle' + idleSuffix);
-			}
+		if(danceIdle)
+		{
+			danced = !danced;
+
+			if (danced)
+				inline playAnim('danceRight' + idleSuffix);
+			else
+				inline playAnim('danceLeft' + idleSuffix);
+		}
+		else if(animation.getByName('idle' + idleSuffix) != null) {
+			inline playAnim('idle' + idleSuffix);
 		}
 	}
 
@@ -502,9 +512,8 @@ class Character extends FlxSprite
 	}
 
 	// Atlas support
-	// special thanks ne_eo for the references, you're the goat!!
 	public var isAnimateAtlas:Bool = false;
-	#if flxanimate
+	#if flixel_animate
 	public var atlas:FlxAnimate;
 	public override function draw()
 	{
@@ -568,11 +577,6 @@ class Boyfriend extends Character
 		if (ClientPrefs.ffmpegMode) elapsed = 1 / ClientPrefs.targetFPS;
 		if (!debugMode && animation.curAnim != null)
 		{
-			if (animation.curAnim.name.startsWith('sing'))
-				holdTimer += elapsed;
-			else
-				holdTimer = 0;
-
 			if (animation.curAnim.name.endsWith('miss') && isAnimationFinished() && !debugMode)
 				playAnim('idle', true, false, 10);
 

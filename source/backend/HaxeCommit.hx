@@ -27,7 +27,7 @@ class HaxeCommit
 {
 	public static macro function getGitCommitHash():haxe.macro.Expr.ExprOf<String>
 	{
-		#if !commit return macro $v{null}; #end 
+		#if !GITHUB_BUILD return macro $v{null}; #end 
 		#if !display
 		// Get the current line number.
 		var pos = haxe.macro.Context.currentPos();
@@ -35,7 +35,6 @@ class HaxeCommit
 		var process = new sys.io.Process('git', ['rev-parse', 'HEAD']);
 		if (process.exitCode() != 0)
 		{
-			var message = process.stderr.readAll().toString();
 			haxe.macro.Context.info('[WARN] Could not determine current git commit; is this a proper Git repository?', pos);
 		}
 

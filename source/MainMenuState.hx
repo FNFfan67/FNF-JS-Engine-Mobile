@@ -15,7 +15,7 @@ class MainMenuState extends MusicBeatState
 {
   public static final gitCommit:String = HaxeCommit.getGitCommitHash();
 
-  public static var psychEngineJSVersion:String = '1.50.1'; // This is also used for Discord RPC
+  public static var psychEngineJSVersion:String = '1.52.0'; // This is also used for Discord RPC
   public static var psychEngineVersion:String = '0.6.3'; // This is also used for Discord RPC
   public static var curSelected:Int = 0;
 
@@ -59,6 +59,7 @@ class MainMenuState extends MusicBeatState
     Paths.clearUnusedMemory();
 
     tipsArray = CoolUtil.coolTextFile(Paths.txt('funnyTips'));
+	canDoTips = ClientPrefs.tipTexts; // so it's not running in the background
     if (tipsArray == null)
     {
       canDoTips = false;
@@ -68,7 +69,7 @@ class MainMenuState extends MusicBeatState
     #if FUNNY_ALLOWED
     if ((FlxG.random.bool(1) && DateUtils.date.getHours() == 3))
     {
-      funnycatperson = new FlxSprite().loadGraphic(Paths.image('catto', 'embed'));
+      funnycatperson = new FlxSprite().loadGraphic(Paths.image('catto'));
       funnycatperson.setPosition(-60, FlxG.height - funnycatperson.height + 850); // I wanna die
       funnycatperson.scale.set(0.2, 0.2);
       funnycatperson.updateHitbox();
@@ -82,11 +83,11 @@ class MainMenuState extends MusicBeatState
     #end
 
     #if MODS_ALLOWED
-    Paths.pushGlobalMods();
+    Mods.pushGlobalMods();
     #end
-    WeekData.loadTheFirstEnabledMod();
+    Mods.loadTopMod();
 
-    #if desktop
+    #if DISCORD_ALLOWED
     // Updating Discord Rich Presence
     DiscordClient.changePresence("In the Menus", null);
     #end
@@ -320,7 +321,8 @@ class MainMenuState extends MusicBeatState
         if (optionShit[curSelected] == 'donate')
         {
           CoolUtil.browserLoad('https://github.com/JordanSantiagoYT/FNF-JS-Engine');
-        } else
+        } 
+		else
         {
           selectedSomethin = true;
           FlxG.sound.play(Paths.sound('confirmMenu'));
@@ -350,7 +352,7 @@ class MainMenuState extends MusicBeatState
                     FlxG.switchState(FreeplayState.new);
                   #if MODS_ALLOWED
                   case 'mods':
-                    FlxG.switchState(ModsMenuState.new);
+                    FlxG.switchState(() -> new ModsMenuState());
                   #end
                   #if ACHIEVEMENTS_ALLOWED
                   case 'awards':
@@ -366,7 +368,12 @@ class MainMenuState extends MusicBeatState
           });
         }
       }
+<<<<<<< HEAD
       #if (desktop || mobile) else if (FlxG.keys.anyJustPressed(debugKeys) #if MOBILE_CONTROLS_ALLOWED || mobileButtonJustPressed('E') #end)
+=======
+      #if (desktop) 
+	  else if (FlxG.keys.anyJustPressed(debugKeys))
+>>>>>>> upstream/main
       {
         FlxG.switchState(MasterEditorMenu.new);
       }

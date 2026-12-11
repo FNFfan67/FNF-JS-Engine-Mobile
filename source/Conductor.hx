@@ -38,9 +38,7 @@ class Conductor
 
 	public static var bpmChangeMap:Array<BPMChangeEvent> = [];
 
-	public function new()
-	{
-	}
+	public function new() {}
 
 	public static function recalculateTimings()
 	{
@@ -126,6 +124,7 @@ class Conductor
 	public static function mapBPMChanges(song:SwagSong)
 	{
 		bpmChangeMap = [];
+		bpmChangeMap.push({stepTime: 0, songTime: 0, bpm: song.bpm, stepCrochet: calculateCrochet(song.bpm) / 4});
 
 		var curBPM:Float = song.bpm;
 		var totalSteps:Int = 0;
@@ -148,7 +147,10 @@ class Conductor
 			totalSteps += deltaSteps;
 			totalPos += ((60 / curBPM) * 1000 / 4) * deltaSteps;
 		}
-		trace("new BPM map BUDDY " + bpmChangeMap);
+		#if (debug || !LESS_NOISE)
+		if (bpmChangeMap.length > 0)
+			trace("new BPM map BUDDY " + bpmChangeMap);
+		#end
 	}
 
 	static function getSectionBeats(song:SwagSong, section:Int)

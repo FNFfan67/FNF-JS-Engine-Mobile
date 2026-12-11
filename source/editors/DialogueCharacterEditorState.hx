@@ -178,7 +178,7 @@ class DialogueCharacterEditorState extends MusicBeatState
 		UI_typebox.x = 900;
 		UI_typebox.y = FlxG.height - UI_typebox.height - 50;
 		UI_typebox.scrollFactor.set();
-		UI_typebox.camera = camHUD;
+		UI_typebox.cameras = [camHUD];
 		addTypeUI();
 		add(UI_typebox);
 
@@ -191,7 +191,7 @@ class DialogueCharacterEditorState extends MusicBeatState
 		UI_mainbox.x = UI_typebox.x + UI_typebox.width;
 		UI_mainbox.y = FlxG.height - UI_mainbox.height - 50;
 		UI_mainbox.scrollFactor.set();
-		UI_mainbox.camera = camHUD;
+		UI_mainbox.cameras = [camHUD];
 		addAnimationsUI();
 		addCharacterUI();
 		add(UI_mainbox);
@@ -230,6 +230,10 @@ class DialogueCharacterEditorState extends MusicBeatState
 		tab_group.add(leftCheckbox);
 		tab_group.add(centerCheckbox);
 		tab_group.add(rightCheckbox);
+
+		for (i in tab_group.members)
+			i.cameras = [camHUD];
+
 		UI_typebox.addGroup(tab_group);
 	}
 
@@ -259,6 +263,7 @@ class DialogueCharacterEditorState extends MusicBeatState
 				idleInputText.text = animShit.idle_name;
 			}
 		});
+		animationDropDown.header.cameras = [camHUD]; //haxe is stupid, i have to set the header manually or it renders on camGame
 
 		animationInputText = new FlxUIInputText(15, 85, 80, '', 8);
 		blockPressWhileTypingOn.push(animationInputText);
@@ -345,6 +350,10 @@ class DialogueCharacterEditorState extends MusicBeatState
 		tab_group.add(addUpdateButton);
 		tab_group.add(removeUpdateButton);
 		tab_group.add(animationDropDown);
+		
+		for (i in tab_group.members)
+			i.cameras = [camHUD];
+		
 		UI_mainbox.addGroup(tab_group);
 		reloadAnimationsDropDown();
 	}
@@ -405,6 +414,10 @@ class DialogueCharacterEditorState extends MusicBeatState
 		tab_group.add(reloadImageButton);
 		tab_group.add(loadButton);
 		tab_group.add(saveButton);
+
+		for (i in tab_group.members)
+			i.cameras = [camHUD];
+
 		UI_mainbox.addGroup(tab_group);
 	}
 
@@ -462,7 +475,7 @@ class DialogueCharacterEditorState extends MusicBeatState
 		curAnim = 0;
 		animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
 
-		#if desktop
+		#if DISCORD_ALLOWED
 		// Updating Discord Rich Presence
 		DiscordClient.changePresence("Dialogue Character Editor", "Editting: " + character.jsonFile.image);
 		#end
@@ -574,12 +587,15 @@ class DialogueCharacterEditorState extends MusicBeatState
 					FlxG.keys.justPressed.D #if MOBILE_CONTROLS_ALLOWED || mobileButtonJustPressed('RIGHT2') #end,
 					FlxG.keys.justPressed.S #if MOBILE_CONTROLS_ALLOWED || mobileButtonJustPressed('DOWN2') #end
 				];
+<<<<<<< HEAD
 				var controlArrayIdle:Array<Bool> = [
 					FlxG.keys.justPressed.LEFT #if MOBILE_CONTROLS_ALLOWED || mobileButtonJustPressed('LEFT') #end,
 					FlxG.keys.justPressed.UP #if MOBILE_CONTROLS_ALLOWED || mobileButtonJustPressed('UP') #end,
 					FlxG.keys.justPressed.RIGHT #if MOBILE_CONTROLS_ALLOWED || mobileButtonJustPressed('RIGHT') #end,
 					FlxG.keys.justPressed.DOWN #if MOBILE_CONTROLS_ALLOWED || mobileButtonJustPressed('DOWN') #end
 				];
+=======
+>>>>>>> upstream/main
 
 				for (i in 0...controlArrayLoop.length) {
 					if (controlArrayLoop[i]) {

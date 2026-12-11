@@ -23,9 +23,7 @@ class InitState extends FlxState {
 
 		FlxG.save.bind('funkin', CoolUtil.getSavePath());
 
-		#if (flixel >= "5.0.0")
 		trace('save status: ${FlxG.save.status}');
-		#end
 
 		FlxG.fixedTimestep = false;
 
@@ -42,17 +40,18 @@ class InitState extends FlxState {
 
         // -- MODS -- //
 
-		#if LUA_ALLOWED
-		Paths.pushGlobalMods();
+		#if MODS_ALLOWED
+		Mods.pushGlobalMods();
 		#end
 		// Just to load a mod on start up if ya got one. For mods that change the menu music and bg
-		WeekData.loadTheFirstEnabledMod();
+		Mods.loadTopMod();
 
         // -- -- -- //
 
         Paths.clearStoredMemory();
 		Paths.clearUnusedMemory();
 
+<<<<<<< HEAD
 		#if mobile
 		ScreenUtil.wideScreen.enabled = ClientPrefs.wideScreen;
 		#end
@@ -60,5 +59,8 @@ class InitState extends FlxState {
         final state:Class<FlxState> = (ClientPrefs.disableSplash) ? TitleState : StartupState;
 
         FlxG.switchState(Type.createInstance(state, []));
+=======
+        FlxG.switchState(Main.getFirstState());
+>>>>>>> upstream/main
     }
 }

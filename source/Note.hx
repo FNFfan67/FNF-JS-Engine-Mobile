@@ -1,7 +1,6 @@
 package;
 
 import backend.NoteTypesConfig;
-import play.objects.SustainSplash;
 import shaders.RGBPalette.RGBShaderReference;
 import shaders.RGBPalette;
 
@@ -27,11 +26,12 @@ typedef EventNote = {
 	public var isSustainNote:Bool = false;
 	public var isSustainEnd:Bool = false;
 	public var sustainLength:Float = 0;
+	@:optional public var sustainStepCrochet:Float = 0;
 	public var parentST:Float = 0;
 	public var parentSL:Float = 0;
 	public var hitHealth:Float = 0;
 	public var missHealth:Float = 0;
-	public var hitCausesMiss:Null<Bool> = null;
+	public var hitCausesMiss:Bool = false;
 	public var wasHit:Bool = false;
 	public var multSpeed:Float = 1;
 	public var multAlpha:Float = 1;
@@ -39,6 +39,7 @@ typedef EventNote = {
 	public var ignoreNote:Bool = false;
 	public var blockHit:Bool = false;
 	public var lowPriority:Bool = false;
+	@:optional public var rgbShader:RGBData;
 
 	public function dispose() {
 		// will be cleared by the GC later
@@ -48,6 +49,12 @@ typedef EventNote = {
 	}
 }
 
+
+typedef RGBData = {
+	r:FlxColor,
+	g:FlxColor,
+	b:FlxColor
+}
 
 typedef NoteSplashData = {
 	disabled:Bool,
@@ -88,6 +95,7 @@ class Note extends FlxSprite
 	public var noteDensity:Float = 1;
 
 	public var sustainLength:Float = 0;
+	public var sustainStepCrochet:Float = 0;
 	public var isSustainNote:Bool = false;
 	public var isSustainEnd:Bool = false;
 	public var noteType(default, set):String = null;
@@ -103,7 +111,7 @@ class Note extends FlxSprite
 
 	public var animSuffix:String = '';
 	public var gfNote:Bool = false;
-	public var earlyHitMult:Float = 0.5;
+	public var earlyHitMult:Float = 1; //used to be 0.5, but is now also set to 1 to discourage spamming to easily cheese songs with good accuracy
 	public var lateHitMult:Float = 1;
 	public var lowPriority:Bool = false;
 
@@ -118,15 +126,14 @@ class Note extends FlxSprite
 		texture: null,
 		antialiasing: !PlayState.isPixelStage,
 		useGlobalShader: false,
-		useRGBShader: (PlayState.SONG != null) ? !(PlayState.SONG.disableNoteRGB == true) : true,
+		useRGBShader: (PlayState.SONG != null) ? (!PlayState.SONG.disableNoteRGB) : true,
 		r: -1,
 		g: -1,
 		b: -1,
 		a: 1
 	};
-	public var noteHoldSplash:SustainSplash;
-
 	// Lua shit
+	@:keep
 	public var noteSplashDisabled:Bool = false;
 
 	public var offsetX:Float = 0;
@@ -177,20 +184,28 @@ class Note extends FlxSprite
 		if (value.length == 0) value = Paths.defaultSkin;
 		if (!pixelNote && texture != value)
 		{
-			changeSize = false;
-			if (!Paths.noteSkinFramesMap.exists(value)) Paths.initNote(value);
-			if (frames != @:privateAccess Paths.noteSkinFramesMap.get(value)) frames = @:privateAccess Paths.noteSkinFramesMap.get(value);
-			if (animation != @:privateAccess Paths.noteSkinAnimsMap.get(value)) animation.copyFrom(@:privateAccess Paths.noteSkinAnimsMap.get(value));
+			if (!Paths.noteSkinFramesMap.exists(value))
+				Paths.initNote(value);
 
-			antialiasing = ClientPrefs.globalAntialiasing;
+			var skinFrames = Paths.noteSkinFramesMap.get(value);
+			var skinAnims = Paths.noteSkinAnimsMap.get(value);
 
-			if (!changeSize)
+			if (skinFrames == null || skinAnims == null)
 			{
-				changeSize = true;
-				setGraphicSize(Std.int(width * 0.7));
-				updateHitbox();
+				value = Paths.defaultSkin;
+
+				if (!Paths.noteSkinFramesMap.exists(value))
+					Paths.initNote(value);
+
+				skinFrames = Paths.noteSkinFramesMap.get(value);
+				skinAnims = Paths.noteSkinAnimsMap.get(value);
 			}
-			offsetX = 0;
+
+			if (skinFrames == null || skinAnims == null)
+				return value;
+
+			frames = skinFrames;
+			animation.copyFrom(@:privateAccess skinAnims);
 		}
 		else if (!pixelNote) return value;
 		else if (pixelNote && inEditor) reloadNote(value);
@@ -198,18 +213,21 @@ class Note extends FlxSprite
 		return value;
 	}
 
-	var noteColor:Array<FlxColor>;
-	public function defaultRGB()
+	function charColors():Null<Array<Int>>
 	{
-		noteColor = !PlayState.isPixelStage ? ClientPrefs.arrowRGB[noteData] : ClientPrefs.arrowRGBPixel[noteData];
-
-		if (noteColor != null && noteData > -1 && noteData <= noteColor.length)
-		{
-			rgbShader.r = noteColor[0];
-			rgbShader.g = noteColor[1];
-			rgbShader.b = noteColor[2];
-		}
+		if (PlayState.instance == null || noteData < 0) return null;
+		final char = gfNote ? PlayState.instance.gf : (doOppStuff ? PlayState.instance.dad : PlayState.instance.boyfriend);
+		return char?.healthColorArray;
 	}
+
+	function useNormalColors()
+	{
+		final palette = RGBPalettePool.getDefault(noteData, PlayState.isPixelStage);
+		if (palette != null) rgbShader.assign(palette);
+	}
+
+	public function defaultRGB()
+		useNormalColors();
 
 	private function set_noteType(value:String):String {
 		noteSplashData.texture = PlayState.SONG != null ? PlayState.SONG.splashSkin : 'noteSplashes';
@@ -266,72 +284,43 @@ class Note extends FlxSprite
 		}
 	}
 
-	public static function initializeGlobalRGBShader(noteData:Int = 0, ?note:Note = null)
+	public static function initializeGlobalRGBShader(noteData:Int = 0, ?note:Note = null):RGBPalette
 	{
-		if (note == null)
+		final style = ClientPrefs.noteColorStyle;
+		final pixel = note != null ? note.pixelNote : PlayState.isPixelStage;
+
+		if (noteData < 0) return RGBPalettePool.getGray();
+
+		if (note != null)
 		{
-			if(globalRgbShaders[noteData] == null)
+			switch (style)
 			{
-				var newRGB:RGBPalette = new RGBPalette();
-				globalRgbShaders[noteData] = newRGB;
-
-				var arr:Array<FlxColor> = ClientPrefs.noteColorStyle != 'Quant-Based' ? (!PlayState.isPixelStage) ? ClientPrefs.arrowRGB[noteData] : ClientPrefs.arrowRGBPixel[noteData] : ClientPrefs.quantRGB[noteData];
-				if (arr != null && noteData > -1 && noteData <= arr.length)
-				{
-					newRGB.r = arr[0];
-					newRGB.g = arr[1];
-					newRGB.b = arr[2];
-				}
+				case 'Grayscale', 'Rainbow', 'Char-Based':
+					return RGBPalettePool.getGray();
+				case 'Quant-Based':
+					return RGBPalettePool.getDefault(3, pixel) ?? getLanePalette(noteData, pixel, false);
+				default:
 			}
-			return globalRgbShaders[noteData];
 		}
-		else switch(ClientPrefs.noteColorStyle)
+
+		return getLanePalette(noteData, pixel, note == null && style == 'Quant-Based');
+	}
+
+	static function getLanePalette(noteData:Int, pixel:Bool, quant:Bool):RGBPalette
+	{
+		var palette = globalRgbShaders[noteData];
+		if (palette == null)
 		{
-			case 'Quant-Based':
-			if(globalRgbShaders[0] == null)
+			palette = globalRgbShaders[noteData] = new RGBPalette();
+			final colors = quant ? ClientPrefs.quantRGB[noteData] : (pixel ? ClientPrefs.arrowRGBPixel[noteData] : ClientPrefs.arrowRGB[noteData]);
+			if (colors != null && colors.length >= 3)
 			{
-				var newRGB:RGBPalette = new RGBPalette();
-				globalRgbShaders[0] = newRGB;
-
-				var arr:Array<FlxColor> = (!note.pixelNote) ? ClientPrefs.arrowRGB[3] : ClientPrefs.arrowRGBPixel[3];
-				if (noteData > -1)
-				{
-					newRGB.r = arr[0];
-					newRGB.g = arr[1];
-					newRGB.b = arr[2];
-				}
+				palette.r = colors[0];
+				palette.g = colors[1];
+				palette.b = colors[2];
 			}
-			return globalRgbShaders[0];
-			case 'Grayscale', 'Rainbow', 'Char-Based':
-			if(globalRgbShaders[0] == null)
-			{
-				var newRGB:RGBPalette = new RGBPalette();
-				globalRgbShaders[0] = newRGB;
-
-				if (noteData > -1)
-				{
-					newRGB.r = 0xFFA0A0A0;
-					newRGB.g = FlxColor.WHITE;
-					newRGB.b = 0xFF424242;
-				}
-			}
-			return globalRgbShaders[0];
-			default:
-			if(globalRgbShaders[noteData] == null)
-			{
-				var newRGB:RGBPalette = new RGBPalette();
-				globalRgbShaders[noteData] = newRGB;
-
-				var arr:Array<FlxColor> = (!note.pixelNote) ? ClientPrefs.arrowRGB[noteData] : ClientPrefs.arrowRGBPixel[noteData];
-				if (noteData > -1 && noteData <= arr.length)
-				{
-					newRGB.r = arr[0];
-					newRGB.g = arr[1];
-					newRGB.b = arr[2];
-				}
-			}
-			return globalRgbShaders[noteData];
 		}
+		return palette;
 	}
 
 	var _lastNoteOffX:Float = 0;
@@ -463,8 +452,9 @@ class Note extends FlxSprite
 	{
 		if (isSustainNote)
 		{
-			flipY = ClientPrefs.downScroll;
-			scale.set(0.7, animation != null && animation.curAnim != null && animation.curAnim.name.endsWith('end') ? 1 : Conductor.stepCrochet * 0.0105 * (songSpeed * multSpeed) * sustainScale);
+			flipY = strum.downScroll;
+			final stepLen:Float = (isSustainNote && sustainStepCrochet > 0) ? sustainStepCrochet : Conductor.stepCrochet;
+			scale.set(0.7, animation != null && animation.curAnim != null && animation.curAnim.name.endsWith('end') ? 1 : stepLen * 0.0105 * (songSpeed * multSpeed) * sustainScale);
 
 			if (PlayState.isPixelStage)
 			{
@@ -472,6 +462,12 @@ class Note extends FlxSprite
 				scale.x *= PlayState.daPixelZoom;
 			}
 			updateHitbox();
+		}
+
+		if(copyScaleX)
+		{
+			scale.x = strum.scale.x;
+			if (isSustainNote) updateHitbox();
 		}
 
 		distance = (0.45 * (Conductor.songPosition - strumTime) * songSpeed * multSpeed);
@@ -483,68 +479,71 @@ class Note extends FlxSprite
 		if(copyAlpha)
 			alpha = strum.alpha * multAlpha;
 
-		if(copyX)
-			x = strum.x + offsetX + Math.cos(strum.direction * Math.PI / 180) * distance;
+		if (copyX)
+			x = strum.x + (strum.width - width) / 2 + offsetX + Math.cos(strum.direction * Math.PI / 180) * distance;
 
-		if(copyY)
+		if (copyY)
 		{
-			y = strum.y + offsetY + (!isSustainNote || ClientPrefs.downScroll ? 0 : 55) + Math.sin(strum.direction * Math.PI / 180) * distance;
+			final centerY = (isSustainNote || PlayState.isPixelStage) ? 0 : (strum.height - height) / 2;
+			y = strum.y + offsetY + centerY + (!isSustainNote || strum.downScroll ? 0 : 55) + Math.sin(strum.direction * Math.PI / 180) * distance;
+
 			if(strum.downScroll && isSustainNote)
 			{
 				if(PlayState.isPixelStage)
 				{
 					y -= PlayState.daPixelZoom * 9.5;
 				}
-				y -= (frameHeight * scale.y) - (Note.swagWidth / 2);
+				y -= (frameHeight * scale.y) - (strum.height / 2);
 			}
 		}
 
-		if(copyScaleX)
-		{
-			scale.x = strum.scale.x;
-			if (isSustainNote) updateHitbox();
-		}
-		if(copyScaleY && !isSustainNote)
-		{
-			scale.y = strum.scale.y;
-		}
+		if(copyScaleY && !isSustainNote) scale.y = strum.scale.y;
 	}
 
 	public function clipToStrumNote(myStrum:StrumNote)
 	{
-		final center:Float = myStrum.y + offsetY + Note.swagWidth / 2;
-		if(isSustainNote && (mustPress || !ignoreNote) &&
-			(!mustPress || (wasGoodHit || !canBeHit)))
-		{
-			final swagRect:FlxRect = clipRect != null ? clipRect : new FlxRect(0, 0, frameWidth, frameHeight);
+		final center:Float = myStrum.y + offsetY + myStrum.height / 2;
+		if (!isSustainNote || (!mustPress && ignoreNote) ||
+			(mustPress && !wasGoodHit && canBeHit)) return;
 
-			if (myStrum.downScroll)
+		if (clipRect == null) clipRect = FlxRect.get(0, 0, frameWidth, frameHeight);
+		final swagRect = clipRect;
+
+		if (myStrum.downScroll)
+		{
+			if (y - offset.y * scale.y + height >= center)
 			{
-				if(y - offset.y * scale.y + height >= center)
-				{
-					swagRect.width = frameWidth;
-					swagRect.height = (center - y) / scale.y;
-					swagRect.y = frameHeight - swagRect.height;
-				}
+				swagRect.height = (center - y) / scale.y;
+				swagRect.y = frameHeight - swagRect.height;
+				swagRect.width = frameWidth;
 			}
-			else if (y + offset.y * scale.y <= center)
-			{
-				swagRect.y = (center - y) / scale.y;
-				swagRect.width = width / scale.x;
-				swagRect.height = (height / scale.y) - swagRect.y;
-			}
-			clipRect = swagRect;
 		}
+		else if (y + offset.y * scale.y <= center)
+		{
+			swagRect.y = (center - y) / scale.y;
+			swagRect.height = (height / scale.y) - swagRect.y;
+			swagRect.width = width / scale.x;
+		}
+
+		// Bypass accessor + directly update _frame like the Codename approach
+		@:bypassAccessor clipRect = swagRect;
+		@:privateAccess if (frame != null && _frame != null)
+			_frame = frame.clipTo(swagRect, _frame);
+		dirty = true;
 	}
 
 	@:noCompletion
-	override function set_clipRect(rect:FlxRect):FlxRect
-	{
-		clipRect = rect;
+	override function set_clipRect(rect:FlxRect):FlxRect {
+		@:bypassAccessor clipRect = rect;
 
-		if (frames != null)
-			frame = frames.frames[animation.frameIndex];
-
+		@:privateAccess if (frame != null) {
+			if (rect != null && _frame != null)
+				_frame = frame.clipTo(rect, _frame);
+			else if (_frame != null)
+				_frame = frame.copyTo(_frame);
+			dirty = true;
+		}
+		
 		return rect;
 	}
 
@@ -554,66 +553,50 @@ class Note extends FlxSprite
 		_lastValidChecked = '';
 	}
 
-	var superCoolColor = null;
-	var arr:Array<Int> = [255, 255, 255];
 	var rainbowTime = 0.0;
-	public function updateRGBColors()
+	public function updateRGBColors(?r:FlxColor, ?g:FlxColor, ?b:FlxColor)
 	{
-		if (rgbShader == null && useRGBShader) rgbShader = new RGBShaderReference(this, initializeGlobalRGBShader(noteData, this));
-		else switch(ClientPrefs.noteColorStyle)
+		if (!useRGBShader) return;
+		if (rgbShader == null) rgbShader = new RGBShaderReference(this, initializeGlobalRGBShader(noteData, this));
+
+		if (noteType == 'Hurt Note')
 		{
-			case 'Rainbow':
-			rainbowTime = (ClientPrefs.rainbowTime != 0 ? ClientPrefs.rainbowTime * 1000 : Conductor.crochet);
-			superCoolColor = new FlxColor(0xFFFF0000);
-			superCoolColor.hue = (strumTime / rainbowTime * 360) % 360;
-			rgbShader.r = superCoolColor;
-			rgbShader.g = FlxColor.WHITE;
-			rgbShader.b = superCoolColor.getDarkened(0.7);
+			// note colors
+			rgbShader.assign(RGBPalettePool.get(0xFF101010, 0xFFFF0000, 0xFF990022));
 
-			case 'Quant-Based':
-			CoolUtil.checkNoteQuant(this, (!isSustainNote ? strumTime : parentST), rgbShader);
-
-			case 'Char-Based':
-			if (PlayState.instance != null)
+			// splash data and colors
+			noteSplashData.r = 0xFFFF0000;
+			noteSplashData.g = 0xFF101010;
+			noteSplashData.texture = 'noteSplashes/noteSplashes-electric';
+		}
+		else {
+			switch(ClientPrefs.noteColorStyle)
 			{
-				arr = CoolUtil.getHealthColors(doOppStuff ? PlayState.instance.dad : PlayState.instance.boyfriend);
-				if (gfNote) arr = CoolUtil.getHealthColors(PlayState.instance.gf);
-				if (noteData > -1)
-				{
-					rgbShader.r = FlxColor.fromRGB(arr[0], arr[1], arr[2]);
-					rgbShader.g = FlxColor.WHITE;
-					rgbShader.b = rgbShader.r;
-					rgbShader.b = rgbShader.b.getDarkened(0.7);
-				}
-			}
-			else defaultRGB();
+				case 'Rainbow':
+				rainbowTime = (ClientPrefs.rainbowTime != 0 ? ClientPrefs.rainbowTime * 1000 : Conductor.crochet);
+				rgbShader.assign(RGBPalettePool.getRainbow((strumTime / rainbowTime * 360) % 360));
 
-			default:
+				case 'Quant-Based':
+				CoolUtil.checkNoteQuant(this, (!isSustainNote ? strumTime : parentST), rgbShader);
 
-		}
-		if (noteType == 'Hurt Note' && rgbShader != null)
-		{
-				// note colors
-				rgbShader.r = 0xFF101010;
-				rgbShader.g = 0xFFFF0000;
-				rgbShader.b = 0xFF990022;
+				case 'Char-Based':
+				final colors = charColors();
+				if (colors != null) rgbShader.assign(RGBPalettePool.getChar(colors));
+				else useNormalColors();
 
-				// splash data and colors
-				noteSplashData.r = 0xFFFF0000;
-				noteSplashData.g = 0xFF101010;
-				noteSplashData.texture = 'noteSplashes/noteSplashes-electric';
-		}
-		else if (rgbShader != null)
-		{
+				default:
+			}	
 			noteSplashData.r = -1;
 			noteSplashData.g = -1;
 			noteSplashData.b = -1;
 		}
+		if (r != null) rgbShader.r = r;
+		if (g != null) rgbShader.g = g;
+		if (b != null) rgbShader.b = b;
 	}
 
 	// this is used for note recycling
 	// or was before I removed the option, now it's just kept for reasons
-	var firstOffX = false;
 	var shouldCenterOffsets:Bool = true;
 	public function setupNoteData(chartNoteData:PreloadedChartNote):Void
 	{
@@ -622,7 +605,7 @@ class Note extends FlxSprite
 
 		wasGoodHit = hitByOpponent = tooLate = canBeHit = false; // Don't make an update call of this for the note group
 
-		if (ns.length > 0 && ns != texture) {
+		if (ns.length > 0 && 'noteskins/' + ns != texture) {
 			texture = 'noteskins/' + ns;
 			useRGBShader = false;
 		}
@@ -653,7 +636,10 @@ class Note extends FlxSprite
 		if (isSustainNote) {
 			parentST = chartNoteData.parentST;
 			parentSL = chartNoteData.parentSL;
+			sustainStepCrochet = chartNoteData.sustainStepCrochet ?? 0;
 		}
+
+		earlyHitMult = chartNoteData.isSustainNote ? 0.5 : 1;
 
 		hitHealth = chartNoteData.hitHealth;
 		missHealth = chartNoteData.missHealth;
@@ -666,7 +652,11 @@ class Note extends FlxSprite
 		if (ClientPrefs.enableColorShader && useRGBShader)
 		{
 			if (rgbShader == null) rgbShader = new RGBShaderReference(this, initializeGlobalRGBShader(noteData, this));
-			updateRGBColors();
+			updateRGBColors(
+				chartNoteData.rgbShader?.r,
+				chartNoteData.rgbShader?.g,
+				chartNoteData.rgbShader?.b
+			);
 		}
 
 		if(!inEditor) strumTime += ClientPrefs.noteOffset;
@@ -677,14 +667,11 @@ class Note extends FlxSprite
 			noteSplashData.texture = 'noteSplashes/HURTnoteSplashes';
 		}
 
+		offsetX = 0;
+		_lastNoteOffX = 0;
 		if (PlayState.isPixelStage)
 		{
 			@:privateAccess reloadNote(texture);
-			if (isSustainNote && !firstOffX)
-			{
-				firstOffX = true;
-				offsetX += 30;
-			}
 		}
 
 		if (!changeSize && !PlayState.isPixelStage)
@@ -695,27 +682,18 @@ class Note extends FlxSprite
 		}
 
 		if (isSustainNote) {
-			offsetX += width / 2;
 			copyAngle = false;
 			animation.play(colArray[noteData] + (chartNoteData.isSustainEnd ? 'holdend' : 'hold'));
-			updateHitbox();
-			offsetX -= width / 2;
-
 			if (!PlayState.isPixelStage)
 				sustainScale = Note.SUSTAIN_SIZE / frameHeight;
-
-			updateHitbox();
 		}
 		else {
 			animation.play(colArray[noteData] + 'Scroll');
 			if (!copyAngle) copyAngle = true;
-			offsetX = 0; //Just in case we recycle a sustain note to a regular note
-			if (useRGBShader && shouldCenterOffsets)
-			{
-				centerOffsets();
-				centerOrigin();
-			}
 		}
+
+		if (!PlayState.isPixelStage)
+			updateHitbox();
 		angle = 0;
 
 		clipRect = null;

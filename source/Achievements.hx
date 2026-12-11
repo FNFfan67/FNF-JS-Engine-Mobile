@@ -35,7 +35,6 @@ class Achievements {
 		createAchievement('ur_bad',					{name: "What a Funkin' Disaster!", description: "Complete a Song with a rating lower than 20%."});
 		createAchievement('ur_good',				{name: "Perfectionist", description: "Complete a Song with a rating of 100%."});
 		createAchievement('roadkill_enthusiast',	{name: "Roadkill Enthusiast", description: "Watch the Henchmen die 50 times.", maxScore: 50, maxDecimals: 0});
-		createAchievement('oversinging', 			{name: "Oversinging Much...?", description: "Hold down a note for 10 seconds."});
 		createAchievement('hype',					{name: "Hyperactive", description: "Finish a Song without going Idle."});
 		createAchievement('two_keys',				{name: "Just the Two of Us", description: "Finish a Song pressing only two keys."});
 		createAchievement('toastier',				{name: "Toaster Gamer", description: "Have you tried to run the game on a toaster?"});
@@ -197,15 +196,15 @@ class Achievements {
 
 		_sortID = _originalLength-1;
 
-		var modLoaded:String = Paths.currentModDirectory;
-		Paths.currentModDirectory = null;
+		var modLoaded:String = Mods.currentModDirectory;
+		Mods.currentModDirectory = null;
 		loadAchievementJson(Paths.mods('data/achievements.json'));
-		for (i => mod in Paths.getModDirectories())
+		for (i => mod in Mods.getModDirectories())
 		{
-			Paths.currentModDirectory = mod;
+			Mods.currentModDirectory = mod;
 			loadAchievementJson(Paths.mods('$mod/data/achievements.json'));
 		}
-		Paths.currentModDirectory = modLoaded;
+		Mods.currentModDirectory = modLoaded;
 	}
 
 	inline static function loadAchievementJson(path:String, addMods:Bool = true)
@@ -223,7 +222,7 @@ class Achievements {
 						var achieve:Dynamic = retVal[i];
 						if(achieve == null)
 						{
-							var errorTitle = 'Mod name: ' + Paths.currentModDirectory != null ? Paths.currentModDirectory : "None";
+							var errorTitle = 'Mod name: ' + Mods.currentModDirectory != null ? Mods.currentModDirectory : "None";
 							var errorMsg = 'Achievement #${i+1} is invalid.';
 							#if windows
 							lime.app.Application.current.window.alert(errorMsg, errorTitle);
@@ -246,11 +245,11 @@ class Achievements {
 						key = key.trim();
 						if(achievements.exists(key)) continue;
 
-						createAchievement(key, achieve, Paths.currentModDirectory);
+						createAchievement(key, achieve, Mods.currentModDirectory);
 					}
 				}
 			} catch(e:Dynamic) {
-				var errorTitle = 'Mod name: ' + Paths.currentModDirectory != null ? Paths.currentModDirectory : "None";
+				var errorTitle = 'Mod name: ' + Mods.currentModDirectory != null ? Mods.currentModDirectory : "None";
 				var errorMsg = 'Error loading achievements.json: $e';
 				#if windows
 				lime.app.Application.current.window.alert(errorMsg, errorTitle);
@@ -268,7 +267,7 @@ class Achievements {
 		{
 			if(!achievements.exists(name))
 			{
-				LuaUtils.luaTrace(lua, 'getAchievementScore: Couldnt find achievement: $name', false, false, FlxColor.RED);
+				LuaUtils.luaTrace('getAchievementScore: Couldnt find achievement: $name', false, false, FlxColor.RED);
 				return -1;
 			}
 			return getScore(name);
@@ -277,7 +276,7 @@ class Achievements {
 		{
 			if(!achievements.exists(name))
 			{
-				LuaUtils.luaTrace(lua, 'setAchievementScore: Couldnt find achievement: $name', false, false, FlxColor.RED);
+				LuaUtils.luaTrace('setAchievementScore: Couldnt find achievement: $name', false, false, FlxColor.RED);
 				return -1;
 			}
 			return setScore(name, value, saveIfNotUnlocked);
@@ -286,7 +285,7 @@ class Achievements {
 		{
 			if(!achievements.exists(name))
 			{
-				LuaUtils.luaTrace(lua, 'addAchievementScore: Couldnt find achievement: $name', false, false, FlxColor.RED);
+				LuaUtils.luaTrace('addAchievementScore: Couldnt find achievement: $name', false, false, FlxColor.RED);
 				return -1;
 			}
 			return addScore(name, value, saveIfNotUnlocked);
@@ -295,7 +294,7 @@ class Achievements {
 		{
 			if(!achievements.exists(name))
 			{
-				LuaUtils.luaTrace(lua, 'unlockAchievement: Couldnt find achievement: $name', false, false, FlxColor.RED);
+				LuaUtils.luaTrace('unlockAchievement: Couldnt find achievement: $name', false, false, FlxColor.RED);
 				return null;
 			}
 			return unlock(name);
@@ -304,7 +303,7 @@ class Achievements {
 		{
 			if(!achievements.exists(name))
 			{
-				LuaUtils.luaTrace(lua, 'isAchievementUnlocked: Couldnt find achievement: $name', false, false, FlxColor.RED);
+				LuaUtils.luaTrace('isAchievementUnlocked: Couldnt find achievement: $name', false, false, FlxColor.RED);
 				return null;
 			}
 			return isUnlocked(name);

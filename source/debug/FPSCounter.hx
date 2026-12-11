@@ -2,30 +2,16 @@ package debug;
 
 import debug.mem.GetTotalMemory;
 import lime.system.System as LimeSystem;
-import openfl.display.Bitmap;
 import openfl.events.Event;
+import openfl.filters.DropShadowFilter;
 import openfl.text.TextField;
 import openfl.text.TextFormat;
 import openfl.text.TextFormatAlign;
 
-#if cpp
-#if windows
-@:cppFileCode('#include <windows.h>')
-#elseif (ios || mac)
-@:cppFileCode('#include <mach-o/arch.h>')
-#else
-@:headerInclude('sys/utsname.h')
-#end
-#end
 class FPSCounter extends TextField
 {
   public var currentFPS(default, null):Float;
-
-  public var bitmap:Bitmap;
-
-  var lastText:String = "";
-  var outlineDirty:Bool = true;
-
+  
   /*
    * The current memory usage (WARNING: This might NOT your total memory usage, rather it might show the garbage collector memory if you aren't running on a C++ platform.)
    */
@@ -39,11 +25,13 @@ class FPSCounter extends TextField
   inline function get_mempeak():Float
     return GetTotalMemory.getPeakRSS();
 
-  private var _framesPassed:Int = 0;
-  private var _updateClock:Float = 0;
+  @:noCompletion private var times:Array<Float>;
+  private var deltaTimeout:Float = 0;
   private var _previousTime:Float = 0;
 
   public var align(default, set):TextFormatAlign;
+
+  var outlineFilters:Array<openfl.filters.BitmapFilter> = [for (i in 0...4) new DropShadowFilter(1, i * 90, 0x000000, 1, 0, 0, 1, 1)];
 
   public function new(x:Float = 10, y:Float = 10, color:Int = 0x00000000)
   {
@@ -55,12 +43,15 @@ class FPSCounter extends TextField
     currentFPS = 0;
     selectable = false;
     mouseEnabled = false;
-    defaultTextFormat = new TextFormat("VCR OSD Mono", 14, color);
+    defaultTextFormat = new TextFormat(OpenFlAssets.getFont("assets/fonts/vcr.ttf").fontName, 14, color);
     autoSize = LEFT;
     multiline = true;
-    text = "FPS: ";
+    text = "FPS: 0";
 
     _previousTime = Main.getTime();
+    times = [];
+
+    applyOutline(ClientPrefs.fpsOutline);
 
     FlxG.signals.gameResized.add(function(w, h) {
       align = align;
@@ -74,13 +65,7 @@ class FPSCounter extends TextField
   }
 
   var timeColor:Float = 0.0;
-
-  var fpsMultiplier:Float = 1.0;
-  var deltaTimeout:Float = 0.0;
-
-  public var timeoutDelay:Float = 50;
-
-  var now:Float = 0;
+  var _lastRainbowPhase:Float = -1.0;
 
   // Event Handlers
   private function onEnterFrame(e:Event):Void
@@ -90,58 +75,22 @@ class FPSCounter extends TextField
     final now = Main.getTime();
     final deltaTime = Math.max(now - _previousTime, 0);
     _previousTime = now;
+    times.push(now);
+		// shift() is a memmove, at something like 5k fps that's a lot of them per second
+		var old = 0;
+		while(old < times.length && times[old] < now - 1000) old++;
+		if(old > 0) times.splice(0, old);
 
-    _framesPassed++;
-    _updateClock += deltaTime;
-
-    if (_updateClock >= 1000)
+    if (deltaTimeout >= 1000 / ClientPrefs.fpsRate)
     {
-      var multiplier:Float = 1.0;
-
-      if (Std.isOfType(FlxG.state, PlayState) && !PlayState.instance.trollingMode)
-      {
-        try
-        {
-          multiplier = PlayState.instance.playbackRate;
-        }
-        catch (e:Dynamic)
-          multiplier = 1.0;
-      }
-
-      currentFPS = (_framesPassed / multiplier);
+      currentFPS = times.length;
       currentFPS = Math.min(currentFPS, FlxG.drawFramerate);
 
       updateText();
-
-      _framesPassed = 0;
-      _updateClock = 0;
-    }
+      deltaTimeout = 0;
+    } else deltaTimeout += deltaTime;
 
     updateColors();
-
-    if (ClientPrefs.fpsBorder)
-    {
-      var newText = text;
-
-      visible = true;
-
-      if (outlineDirty || newText != lastText)
-      {
-        if (bitmap != null && Main.instance.contains(bitmap)) Main.instance.removeChild(bitmap);
-
-        bitmap = ImageOutline.renderImage(this, 2, 0x000000, 1);
-        Main.instance.addChild(bitmap);
-
-        lastText = newText;
-        outlineDirty = false;
-      }
-
-      visible = false;
-    } else
-    {
-      visible = true;
-      if (bitmap != null && Main.instance.contains(bitmap)) Main.instance.removeChild(bitmap);
-    }
   }
 
   public dynamic function updateColors():Void
@@ -151,14 +100,21 @@ class FPSCounter extends TextField
     if (ClientPrefs.rainbowFPS)
     {
       timeColor = (timeColor % 360.0) + (1.0 / (ClientPrefs.framerate / 120));
-      textColor = FlxColor.fromHSB(timeColor, 1, 1);
-    } else
+      if (timeColor != _lastRainbowPhase)
+      {
+        _lastRainbowPhase = timeColor;
+        var newColor:Int = FlxColor.fromHSB(timeColor, 1, 1);
+        if (newColor != textColor) textColor = newColor;
+      }
+    } else if (!ClientPrefs.uncappedFPS)
     {
-      if (currentFPS <= ClientPrefs.framerate / 4) textColor = 0xFFFF0000;
-      else if (currentFPS <= ClientPrefs.framerate / 3) textColor = 0xFFFF8000;
-      else if (currentFPS <= ClientPrefs.framerate / 2) textColor = 0xFFFFFF00;
-      else
-        textColor = 0xFFFFFFFF;
+      var newColor:Int = textColor;
+      if (currentFPS <= ClientPrefs.framerate / 4) newColor = 0xFFFF0000;
+      else if (currentFPS <= ClientPrefs.framerate / 3) newColor = 0xFFFF8000;
+      else if (currentFPS <= ClientPrefs.framerate / 2) newColor = 0xFFFFFF00;
+      else newColor = 0xFFFFFFFF;
+
+      if (newColor != textColor) textColor = newColor;
     }
   }
 
@@ -168,16 +124,16 @@ class FPSCounter extends TextField
     if (ClientPrefs.ffmpegMode) text += " (Rendering Mode)";
 
     if (ClientPrefs.showRamUsage) text += "\nMemory: "
-      + FlxStringUtil.formatBytes(memory)
-      + (ClientPrefs.showMaxRamUsage ? " / " + FlxStringUtil.formatBytes(mempeak) : "");
+      + MemoryUtil.formatMemory(memory)
+      + (ClientPrefs.showMaxRamUsage ? " / " + MemoryUtil.formatMemory(mempeak) : "");
     if (ClientPrefs.debugInfo)
     {
       text += '\nCurrent state: ${Type.getClassName(Type.getClass(FlxG.state))}';
       if (FlxG.state.subState != null) text += '\nCurrent substate: ${Type.getClassName(Type.getClass(FlxG.state.subState))}';
       if (LimeSystem.platformName == LimeSystem.platformVersion
-        || LimeSystem.platformVersion == null) text += '\nOS: ${LimeSystem.platformName}' #if cpp + ' ${getArch()}' #end;
+        || LimeSystem.platformVersion == null) text += '\nOS: ${LimeSystem.platformName}' #if cpp + ' ${PlatformUtil.getArch()}' #end;
     else
-      text += '\nOS: ${LimeSystem.platformName}' #if cpp + ' ${getArch()}' #end + ' - ${LimeSystem.platformVersion}';
+      text += '\nOS: ${LimeSystem.platformName}' #if cpp + ' ${PlatformUtil.getArch()}' #end + ' - ${LimeSystem.platformVersion}';
 
       text += '\nVersion: ${MainMenuState.psychEngineJSVersion}' #if commit + '(Commit ${MainMenuState.gitCommit})' #end;
     }
@@ -205,45 +161,8 @@ class FPSCounter extends TextField
     }
   }
 
-  #if cpp
-  #if windows
-  @:functionCode('
-		SYSTEM_INFO osInfo;
-
-		GetSystemInfo(&osInfo);
-
-		switch(osInfo.wProcessorArchitecture)
-		{
-			case 9:
-				return ::String("x86_64");
-			case 5:
-				return ::String("ARM");
-			case 12:
-				return ::String("ARM64");
-			case 6:
-				return ::String("IA-64");
-			case 0:
-				return ::String("x86");
-			default:
-				return ::String("Unknown");
-		}
-	')
-  #elseif (ios || mac)
-  @:functionCode('
-		const NXArchInfo *archInfo = NXGetLocalArchInfo();
-    	return ::String(archInfo == NULL ? "Unknown" : archInfo->name);
-	')
-  #else
-  @:functionCode('
-		struct utsname osInfo{};
-		uname(&osInfo);
-		return ::String(osInfo.machine);
-	')
-  #end
-  @:noCompletion
-  private function getArch():String
+  public function applyOutline(enabled:Bool = false)
   {
-    return null;
+    filters = enabled ? outlineFilters : [];
   }
-  #end
 }

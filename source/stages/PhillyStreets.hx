@@ -388,7 +388,9 @@ class PhillyStreets extends BaseStage
 		else
 			abot.lookLeft();
 
-		if(finishInstantly) abot.eyes.anim.curFrame = abot.eyes.anim.length - 1;
+		if (finishInstantly && abot.eyes.anim.curAnim != null) {
+			abot.eyes.anim.curAnim.curFrame = abot.eyes.anim.curAnim.numFrames - 1;
+		}
 	}
 
 	override function startSong()
@@ -513,7 +515,7 @@ class PhillyStreets extends BaseStage
 				rainShaderEndIntensity = 0.4;
 		}
 		rainShader.intensity = rainShaderStartIntensity;
-		FlxG.camera.setFilters([new ShaderFilter(rainShader)]);
+		FlxG.camera.filters = [new ShaderFilter(rainShader)];
 	}
 
 	var currentNeneState:NeneState = STATE_DEFAULT;
@@ -894,7 +896,7 @@ class PhillyStreets extends BaseStage
 				lightCanSnd.play(true, sndTime - 65);
 
 				game.isCameraOnForcedPos = true;
-				game.defaultCamZoom += 0.1;
+				defaultCamZoom += 0.1;
 				game.moveCamera('dad');
 				game.cameraSpeed = 2;
 				camFollowPos.x -= 100;
@@ -906,7 +908,7 @@ class PhillyStreets extends BaseStage
 				spraycan.playCanStart();
 				camFollow.x += 250;
 				game.cameraSpeed = 1.5;
-				game.defaultCamZoom -= 0.1;
+				defaultCamZoom -= 0.1;
 
 				new FlxTimer().start(1.1, function(_) {
 					game.isCameraOnForcedPos = false;

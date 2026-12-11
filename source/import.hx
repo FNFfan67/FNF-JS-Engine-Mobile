@@ -17,9 +17,14 @@ import psychlua.HScript;
 // import psychlua.ScriptHandler;
 #end
 
-#if flxanimate
-import flxanimate.*;
-import flxanimate.PsychFlxAnimate as FlxAnimate;
+#if flixel_animate
+import animate.FlxAnimate;
+import animate.FlxAnimateFrames;
+import backend.PsychFlxAnimate;
+#end
+
+#if MODS_ALLOWED
+import backend.Mods;
 #end
 
 //so that it doesn't bring up a "Type not found: Countdown"
@@ -30,6 +35,7 @@ import flixel.sound.FlxSound;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.FlxCamera;
+import flixel.FlxState;
 import flixel.math.FlxMath;
 import flixel.math.FlxPoint;
 import flixel.math.FlxRect;
@@ -43,11 +49,13 @@ import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.util.FlxDestroyUtil;
 import flixel.addons.transition.FlxTransitionableState;
 import flixel.FlxSubState;
-import flixel.addons.display.FlxGridOverlay;
+import flixel.addons.display.FlxGridOverlay; //still used for the note color substate
+import flixel.addons.display.FlxTiledSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.FlxObject;
 import flixel.util.FlxSave;
 import flixel.util.FlxStringUtil;
+import flixel.system.FlxAssets.FlxShader;
 
 //others
 import openfl.display.BitmapData;
@@ -78,7 +86,7 @@ import android.os.Build.VERSION_CODES as AndroidVersionCode;
 #end
 
 // utils
-import utils.*;
+import backend.utils.*;
 
 using StringTools;
 #end

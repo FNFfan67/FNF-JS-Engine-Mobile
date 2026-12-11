@@ -18,6 +18,7 @@ class HScript
 {
 	public static var parser:Parser = new Parser();
 	public var interp:Interp;
+	var _parsedCache:Map<String, Expr> = new Map();
 
 	public var variables(get, never):Map<String, Dynamic>;
 	public var parentLua:FunkinLua;
@@ -32,7 +33,9 @@ class HScript
 		#if HSCRIPT_ALLOWED
 		if(parent.hscript == null)
 		{
+			#if (debug || !LESS_NOISE)
 			trace('initializing haxe interp for: ${parent.scriptName}');
+			#end
 			parent.hscript = new HScript(parent);
 		}
 		#end
@@ -57,7 +60,7 @@ class HScript
 		interp.variables.set('Character', Character);
 		interp.variables.set('Alphabet', Alphabet);
 		interp.variables.set('CustomSubstate', psychlua.CustomSubstate);
-		#if (sys)
+		#if SHADERS_ALLOWED
 		interp.variables.set('FlxRuntimeShader', flixel.addons.display.FlxRuntimeShader);
 		#end
 		interp.variables.set('ShaderFilter', openfl.filters.ShaderFilter);
@@ -84,7 +87,7 @@ class HScript
 		});
 		interp.variables.set('debugPrint', function(text:String, ?color:FlxColor = null) {
 			if(color == null) color = FlxColor.WHITE;
-			LuaUtils.luaTrace(parentLua.lua, text, true, false, color);
+			LuaUtils.luaTrace(text, true, false, color);
 		});
 
 		// For adding your own callbacks
@@ -117,7 +120,7 @@ class HScript
 			}
 			catch (e:Dynamic) {
 				FunkinLua.lastCalledScript = parent;
-				LuaUtils.luaTrace(parentLua.lua, parentLua.scriptName + ":" + parentLua.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
+				LuaUtils.luaTrace(parentLua.scriptName + ":" + parentLua.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
 			}
 		});
 		interp.variables.set('parentLua', parentLua);
@@ -127,17 +130,25 @@ class HScript
 	#if HSCRIPT_ALLOWED
 	public function execute(codeToRun:String, ?funcToRun:String = null, ?funcArgs:Array<Dynamic>):Dynamic
 	{
-		@:privateAccess
-		parser.line = 1;
-		parser.allowTypes = true;
-		var expr:Expr = parser.parseString(codeToRun);
 		try {
-			var value:Dynamic = interp.execute(parser.parseString(codeToRun));
+			var expr:Expr;
+			if (_parsedCache.exists(codeToRun))
+				expr = _parsedCache.get(codeToRun);
+			else
+			{
+				@:privateAccess
+				parser.line = 1;
+				parser.allowTypes = true;
+				expr = parser.parseString(codeToRun);
+				_parsedCache.set(codeToRun, expr);
+			}
+
+			var value:Dynamic = interp.execute(expr);
 			return (funcToRun != null) ? executeFunction(funcToRun, funcArgs) : value;
 		}
 		catch(e:Exception)
 		{
-			LuaUtils.luaTrace(parentLua.lua, parentLua.scriptName + ":" + parentLua.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
+			LuaUtils.luaTrace(parentLua.scriptName + ":" + parentLua.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
 			return null;
 		}
 	}
@@ -154,7 +165,7 @@ class HScript
 				try {
 					return Reflect.callMethod(null, interp.variables.get(funcToRun), funcArgs);
 				}
-				catch(e) LuaUtils.luaTrace(parentLua.lua, parentLua.scriptName + ":" + parentLua.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
+				catch(e) LuaUtils.luaTrace(parentLua.scriptName + ":" + parentLua.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
 			}
 		}
 		return null;
@@ -165,7 +176,6 @@ class HScript
 	{
 		#if LUA_ALLOWED
 		funk.addLocalCallback("runHaxeCode", function(codeToRun:String, ?varsToBring:Any = null, ?funcToRun:String = null, ?funcArgs:Array<Dynamic> = null) {
-			trace('runHaxeCode added');
 			var retVal:Dynamic = null;
 			final types:Array<Dynamic> = [Bool, Int, Float, String, Array];
 			#if HSCRIPT_ALLOWED
@@ -182,11 +192,13 @@ class HScript
 				retVal = funk.hscript.execute(codeToRun, funcToRun, funcArgs);
 			}
 			catch (e:Dynamic) {
-				LuaUtils.luaTrace(funk.lua, funk.scriptName + ":" + funk.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
+				LuaUtils.luaTrace(funk.scriptName + ":" + funk.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
 			}
 			#else
-			LuaUtils.luaTrace(funk.lua, "runHaxeCode: HScript isn't supported on this platform!", false, false, FlxColor.RED);
+			LuaUtils.luaTrace("runHaxeCode: HScript isn't supported on this platform!", false, false, FlxColor.RED);
 			#end
+
+			// trace('runHaxeCode added');
 
 			if(retVal != null && !LuaUtils.isOfTypes(retVal, types)) retVal = null;
 			return retVal;
@@ -199,11 +211,11 @@ class HScript
 			}
 			catch(e:Exception)
 			{
-				LuaUtils.luaTrace(funk.lua, Std.string(e));
+				LuaUtils.luaTrace(Std.string(e));
 				return null;
 			}
 			#else
-			LuaUtils.luaTrace(funk.lua, "runHaxeFunction: HScript isn't supported on this platform!", false, false, FlxColor.RED);
+			LuaUtils.luaTrace("runHaxeFunction: HScript isn't supported on this platform!", false, false, FlxColor.RED);
 			#end
 		});
 
@@ -218,10 +230,10 @@ class HScript
 				funk.hscript.variables.set(libName, Type.resolveClass(str + libName));
 			}
 			catch (e:Dynamic) {
-				LuaUtils.luaTrace(funk.lua, funk.scriptName + ":" + funk.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
+				LuaUtils.luaTrace(funk.scriptName + ":" + funk.lastCalledFunction + " - " + e, false, false, FlxColor.RED);
 			}
 			#else
-			LuaUtils.luaTrace(funk.lua, "addHaxeLibrary: HScript isn't supported on this platform!", false, false, FlxColor.RED);
+			LuaUtils.luaTrace("addHaxeLibrary: HScript isn't supported on this platform!", false, false, FlxColor.RED);
 			#end
 		});
 		#end

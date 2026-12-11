@@ -10,8 +10,13 @@ class PauseSubState extends MusicBeatSubstate
 	var grpMenuShit:FlxTypedGroup<Alphabet>;
 
 	var menuItems:Array<String> = [];
+<<<<<<< HEAD
 	var menuItemsOG:Array<String> = ['Resume', 'Restart Song', #if mobile 'Chart Editor', #end 'Change Gameplay Settings', 'Change Difficulty', 'Options', 'Exit'];
 	var menuItemsExit:Array<String> = [(PlayState.isStoryMode ? 'Exit to Story Menu' : 'Exit to Freeplay'), 'Exit to Main Menu', 'Exit Game', 'Back'];
+=======
+	var menuItemsOG:Array<String> = ['Resume', 'Restart Song', 'Change Gameplay Settings', 'Change Difficulty', 'Options', 'Exit'];
+	var menuItemsExit:Array<String> = [(PlayState.isStoryMode && !PlayState.wasOriginallyFreeplay ? 'Exit to Story Menu' : 'Exit to Freeplay'), 'Exit to Main Menu', 'Exit Game', 'Back'];
+>>>>>>> upstream/main
 	var difficultyChoices = [];
 	var curSelected:Int = 0;
 
@@ -291,12 +296,10 @@ class PauseSubState extends MusicBeatSubstate
 					PlayState.deathCounter = 0;
 					PlayState.seenCutscene = false;
 
-					WeekData.loadTheFirstEnabledMod();
-					if(PlayState.isStoryMode) {
-						FlxG.switchState(StoryMenuState.new);
-					} else if (!PlayState.isStoryMode) {
-						FlxG.switchState(FreeplayState.new);
-					}
+					Mods.loadTopMod();
+					
+					(PlayState.isStoryMode && !PlayState.wasOriginallyFreeplay) ? FlxG.switchState(StoryMenuState.new) : FlxG.switchState(FreeplayState.new);
+
 					Paths.playMenuMusic(true);
 					PlayState.changedDifficulty = false;
 					PlayState.chartingMode = false;
@@ -304,8 +307,8 @@ class PauseSubState extends MusicBeatSubstate
 					PlayState.deathCounter = 0;
 					PlayState.seenCutscene = false;
 
-					WeekData.loadTheFirstEnabledMod();
-						FlxG.switchState(MainMenuState.new);
+					Mods.loadTopMod();
+					FlxG.switchState(MainMenuState.new);
 					Paths.playMenuMusic(true);
 					PlayState.changedDifficulty = false;
 					PlayState.chartingMode = false;
@@ -356,7 +359,6 @@ class PauseSubState extends MusicBeatSubstate
 	override function destroy()
 	{
 		if (pauseMusic != null) pauseMusic.destroy();
-		if (PlayState != null) MusicBeatState.windowNameSuffix = " - " + PlayState.SONG.song + " " + (PlayState.isStoryMode ? "(Story Mode)" : "(Freeplay)");
 
 		super.destroy();
 	}

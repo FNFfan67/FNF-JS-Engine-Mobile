@@ -2,16 +2,27 @@ package;
 
 import backend.SSPlugin as ScreenShotPlugin;
 import debug.FPSCounter;
-import flixel.FlxGame;
+import backend.FunkinGame;
 import lime.app.Application;
 import openfl.Lib;
 import openfl.display.Sprite;
+import flixel.util.typeLimit.NextState;
 #if (linux && !debug)
 import hxgamemode.GamemodeClient;
 #end
 #if (linux || mac)
 import lime.graphics.Image;
 #end
+
+typedef GameStruct =
+{
+  width:Int,
+  height:Int,
+  initialState:Class<FlxState>,
+  framerate:Int,
+  skipSplash:Bool,
+  startFullscreen:Bool
+}
 
 #if windows
 @:buildXml('
@@ -27,21 +38,18 @@ import lime.graphics.Image;
 #end
 class Main extends Sprite
 {
-  final game =
-    {
-      width: 1280,
-      height: 720,
-      initialState: InitState.new,
-      zoom: -1.0,
-      framerate: 60,
-      skipSplash: true,
-      startFullscreen: false
-    };
+  public static final game:GameStruct =
+  {
+    width: 1280,
+    height: 720,
+    initialState: TitleState,
+    framerate: 60,
+    skipSplash: true,
+    startFullscreen: false
+  };
 
   public static var fpsVar:FPSCounter;
   public static var instance:Main;
-
-  public static final superDangerMode:Bool = Sys.args().contains("-troll");
 
   // You can pretty much ignore everything from here on - your code should go in your states.
 
@@ -80,10 +88,17 @@ class Main extends Sprite
     instance = this;
     #if (cpp && windows)
     untyped __cpp__("
+<<<<<<< HEAD
         SetProcessDPIAware(); // allows for more crisp visuals
         SetConsoleOutputCP(CP_UTF8);
         DisableProcessWindowsGhosting() // lets you move the window and such if it's not responding
     ");
+=======
+		SetProcessDPIAware(); // allows for more crisp visuals
+		SetConsoleOutputCP(CP_UTF8);
+		DisableProcessWindowsGhosting(); // lets you move the window and such if it's not responding
+	");
+>>>>>>> upstream/main
     #end
     setupGame();
   }
@@ -93,27 +108,22 @@ class Main extends Sprite
   public static function isPlayState():Bool
     return Type.getClassName(Type.getClass(FlxG.state)) == 'PlayState';
 
+  public static function getFirstState():NextState
+    return (!ClientPrefs.disableSplash) ? () -> new StartupState() : () -> Type.createInstance(Main.game.initialState, []);
+
   private function setupGame():Void
   {
-    var stageWidth:Int = Lib.current.stage.stageWidth;
-    var stageHeight:Int = Lib.current.stage.stageHeight;
-    #if (openfl <= "9.2.0")
-    if (game.zoom == -1.0)
-    {
-      var ratioX:Float = stageWidth / game.width;
-      var ratioY:Float = stageHeight / game.height;
-      game.zoom = Math.min(ratioX, ratioY);
-      game.width = Math.ceil(stageWidth / game.zoom);
-      game.height = Math.ceil(stageHeight / game.zoom);
-    };
-    #end
     ClientPrefs.loadDefaultStuff();
     #if ACHIEVEMENTS_ALLOWED Achievements.load(); #end
 
+<<<<<<< HEAD
     final funkinGame:FlxGame = new FlxGame(game.width, game.height, #if (mobile && MODS_ALLOWED) CopyState.checkExistingFiles() ? game.initialState : CopyState #else game.initialState #end, #if (flixel < "5.0.0") game.zoom, #end game.framerate, game.framerate,
       game.skipSplash, game.startFullscreen);
     // Literally just from Vanilla FNF but I implemented it my own way. -Torch
     // torch is my friend btw :3 -moxie
+=======
+    final funkinGame:FunkinGame = new FunkinGame(game.width, game.height, InitState, game.framerate, game.framerate, game.skipSplash, game.startFullscreen);
+>>>>>>> upstream/main
     @:privateAccess {
       final soundFrontEnd:flixel.system.frontEnds.SoundFrontEnd = new objects.CustomSoundTray.CustomSoundFrontEnd();
       FlxG.sound = soundFrontEnd;
@@ -165,9 +175,7 @@ class Main extends Sprite
 
   public static function getTime():Float
   {
-    #if flash
-    return flash.Lib.getTimer();
-    #elseif ((js && !nodejs) || electron)
+    #if ((js && !nodejs) || electron)
     return js.Browser.window.performance.now();
     #elseif sys
     return Sys.time() * 1000;

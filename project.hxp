@@ -106,8 +106,11 @@ class Project extends HXProject
 	//
 	// FEATURES
 	//
+<<<<<<< HEAD
 	static final officialBuild:FeatureFlag = "officialBuild";
 	static final MOBILE_CONTROLS_ALLOWED:FeatureFlag = "MOBILE_CONTROLS_ALLOWED";
+=======
+>>>>>>> upstream/main
 	static final MODS_ALLOWED:FeatureFlag = "MODS_ALLOWED";
 	static final LUA_ALLOWED:FeatureFlag = "LUA_ALLOWED";
 	static final VIDEOS_ALLOWED:FeatureFlag = "VIDEOS_ALLOWED";
@@ -123,6 +126,23 @@ class Project extends HXProject
 	static final CRASH_HANDLER:FeatureFlag = "CRASH_HANDLER";
 	static final TITLE_SCREEN_EASTER_EGG:FeatureFlag = "TITLE_SCREEN_EASTER_EGG";
 	static final CHECK_FOR_UPDATES:FeatureFlag = "CHECK_FOR_UPDATES";
+	static final GITHUB_BUILD:FeatureFlag = "GITHUB_BUILD";
+
+	/**
+	 * `-DULTRA_OPTIMIZED` (WIP / EXPERIMENTAL max-speed build flag).
+	 * Strips debug instrumentation and forces the fastest codegen the
+	 * installed toolchain supports. Enabled with `-DULTRA_OPTIMIZED`.
+	 * Defines this flag toggles (see the ULTRA_OPTIMIZED block in
+	 * configureCompileDefines):
+	 *   ON:  analyzer-optimize, HXCPP_OPTIMIZE_LINK (/GL + /LTCG or -flto)
+	 *   OFF: HXCPP_CHECK_POINTER, HXCPP_STACK_LINE, HXCPP_STACK_TRACE,
+	 *        HXCPP_GC_CHECK_LEAKS, HXCPP_FAST_LINK
+	 *   KEPT: HXCPP_CATCH_SEGV (CrashHandler needs it), fast GC defines,
+	 *        HXCPP_CPP17, HXCPP_NO_ARCH_LEVEL, -dce no
+	 * WIP: may crash code that relied on null-pointer checks / stack traces.
+	 * See ULTRA_BUILD.md.
+	 */
+	static final ULTRA_OPTIMIZED:FeatureFlag = "ULTRA_OPTIMIZED";
 
 	/**
 	 * `-DFEATURE_DEBUG_TRACY`
@@ -131,13 +151,6 @@ class Project extends HXProject
 	 * @see https://github.com/HaxeFoundation/hxcpp/pull/1153
 	 */
 	static final FEATURE_DEBUG_TRACY:FeatureFlag = "FEATURE_DEBUG_TRACY";
-
-	/**
-	 * `-DFEATURE_LOG_TRACE`
-	 * If this flag is enabled, the game will print debug traces to the console.
-	 * Disable to improve performance a bunch.
-	 */
-	static final FEATURE_LOG_TRACE:FeatureFlag = "FEATURE_LOG_TRACE";
 
 	public function new()
 	{
@@ -155,8 +168,8 @@ class Project extends HXProject
 		configureApp();
 
 		displayTarget();
+		configureFeatureFlags(); //set the feature flags and then compile defines
 		configureCompileDefines();
-		configureFeatureFlags();
 		configureOutputDir();
 		configureHaxelibs();
 		configureAssets();
@@ -179,9 +192,16 @@ class Project extends HXProject
 		info("Initializing build...");
 
 		// info("Target Version: " + ENGINE_VERSION);
-		info("Git Branch:     " + getGitBranch());
-		info("Git Commit:     " + getGitCommit());
-		info("Git Modified?   " + getGitModified());
+		var branch = getGitBranch();
+
+		if (branch != null && branch != "")
+		{
+			info("Git Branch:     " + branch);
+			info("Git Commit:     " + getGitCommit());
+			info("Git Modified?   " + getGitModified());
+		}
+		else Log.info("[WARN] Git information unavailable. Is this a proper Git repository?");
+
 		info("Display?        " + isDisplay());
 	}
 
@@ -268,78 +288,21 @@ class Project extends HXProject
 				info('Target Platform: MacOS');
 			case Platform.LINUX:
 				info('Target Platform: Linux');
-			case Platform.ANDROID:
-				info('Target Platform: Android');
-			case Platform.IOS:
-				info('Target Platform: IOS');
-			case Platform.HTML5:
-				info('Target Platform: HTML5');
 			default:
 				error('Unsupported platform! (got ${target})');
 		}
-
-		switch (this.platformType)
-		{
-			case PlatformType.DESKTOP:
-				info('Platform Type: Desktop');
-			case PlatformType.MOBILE:
-				info('Platform Type: Mobile');
-			case PlatformType.WEB:
-				info('Platform Type: Web');
-			case PlatformType.CONSOLE:
-				info('Platform Type: Console');
-			default:
-				error('Unknown platform type! (got ${platformType})');
-		}
-
-		// Print whether we are using HXCPP, HashLink, or something else.
-		if (isWeb())
-			info('Target Language: JavaScript (HTML5)');
-		else if (isHashLink())
-			info('Target Language: HashLink');
-		else if (isNeko())
-			info('Target Language: Neko');
-		else if (isJava())
-			info('Target Language: Java');
-		else if (isNodeJS())
-			info('Target Language: JavaScript (NodeJS)');
-		else if (isCSharp())
-			info('Target Language: C#');
-		else
-			info('Target Language: C++');
 
 		for (arch in this.architectures)
 		{
 			// Display the list of target architectures.
 			switch (arch)
 			{
-				case Architecture.X86:
-					info('Architecture: x86');
 				case Architecture.X64:
 					info('Architecture: x64');
-				case Architecture.ARMV5:
-					info('Architecture: ARMv5');
-				case Architecture.ARMV6:
-					info('Architecture: ARMv6');
-				case Architecture.ARMV7:
-					info('Architecture: ARMv7');
-				case Architecture.ARMV7S:
-					info('Architecture: ARMv7S');
 				case Architecture.ARM64:
 					info('Architecture: ARMx64');
-				case Architecture.MIPS:
-					info('Architecture: MIPS');
-				case Architecture.MIPSEL:
-					info('Architecture: MIPSEL');
 				case null:
-					if (!isWeb())
-					{
-						error('Unsupported architecture (got null on non-web platform)');
-					}
-					else
-					{
-						info('Architecture: Web');
-					}
+					error('Unsupported architecture (got null on non-web platform)');
 				default:
 					error('Unsupported architecture (got ${arch})');
 			}
@@ -355,6 +318,7 @@ class Project extends HXProject
 		// For example, `-DMODS_ALLOWED` or `-DVIDEOS_ALLOWED`
 
 		// Should be true unless explicitly requested.
+<<<<<<< HEAD
 		MOBILE_CONTROLS_ALLOWED.apply(this, isMobile());
 		MODS_ALLOWED.apply(this, (isDesktop() || isMobile()) && !isWeb());
 		LUA_ALLOWED.apply(this, (isDesktop() || isMobile()) && (!isWeb() || !isHashLink()));
@@ -365,13 +329,23 @@ class Project extends HXProject
 		FEATURE_LOG_TRACE.apply(this, isDebug());
 		HSCRIPT_ALLOWED.apply(this, (isDesktop() || isMobile() || isWeb()));
 		DISCORD_ALLOWED.apply(this, isDesktop());
+=======
+		MODS_ALLOWED.apply(this, (isDesktop() || isMobile()));
+		LUA_ALLOWED.apply(this, (isDesktop() || isMobile()));
+		VIDEOS_ALLOWED.apply(this, (isDesktop() || isMobile()));
+		CRASH_HANDLER.apply(this, true);
+		ACHIEVEMENTS_ALLOWED.apply(this, true);
+		CHECK_FOR_UPDATES.apply(this, true);
+		HSCRIPT_ALLOWED.apply(this, (isDesktop() || isMobile()));
+		DISCORD_ALLOWED.apply(this, (isDesktop() || isMobile()));
+>>>>>>> upstream/main
 		SHADERS_ALLOWED.apply(this, true);
 		FUNNY_ALLOWED.apply(this, true);
 		// TITLE_SCREEN_EASTER_EGG.apply(this, true);
 
 		// Should be true only on web builds.
 		// Enabling embedding and preloading is required to preload assets properly.
-		EMBED_ASSETS.apply(this, isWeb());
+		// EMBED_ASSETS.apply(this, isWeb());
 		PRELOAD_ALL.apply(this, true);
 
 		// Should be true except on MacOS.
@@ -400,9 +374,11 @@ class Project extends HXProject
 		setHaxedef("HXCPP_CHECK_POINTER");
 		setHaxedef("HXCPP_STACK_LINE");
 		setHaxedef("HXCPP_STACK_TRACE");
-		setHaxedef("hscriptPos");
-		if (!isDebug())
-			setHaxedef("no-deprecation-warnings");
+		setHaxedef("HXCPP_CATCH_SEGV");
+		if (HSCRIPT_ALLOWED.isEnabled(this))
+			setHaxedef("hscriptPos");
+
+		setHaxedef("no-deprecation-warnings");
 		setHaxedef("FLX_NO_FOCUS_LOST_SCREEN"); // I FORGOT LMAFOAOO
 
 		// setHaxedef("NO_PRECOMPILED_HEADERS");
@@ -416,20 +392,44 @@ class Project extends HXProject
         setHaxedef("HXCPP_CPP17");
         // setHaxedef("HXCPP_ALIGN_ALLOC");
         setHaxedef("HXCPP_FAST_LINK");
+		// this is part of ShadowEngines HXCPP
+		// should be fine to keep if you don't use it, but makes it so it doesn't use AVX2 (for compatibility reasons)
+        setHaxedef("HXCPP_NO_ARCH_LEVEL");
 
-		// setHaxedef("safeMode"); // what is this
+		if (!GITHUB_BUILD.isEnabled(this))
+		{
+			// HXCPP caching, which you can carry across projects
+			if (!isWindows())
+			{
+				var home = Sys.getEnv("HOME");
+				if (home == null) home = "/tmp";
+				setHaxedef("HXCPP_COMPILE_CACHE", home + "/.hxcpp_cache");
+			}
+			else
+				setHaxedef("HXCPP_COMPILE_CACHE", "C:/.hxcpp_cache");
+
+			setHaxedef("HXCPP_CACHE_MB", "4000");
+		}
 
 		// If we aren't using the Flixel debugger, strip it out.
 		if (!isDebug())
 		{
 			setHaxedef("FLX_NO_DEBUG");
+			setHaxedef("analyzer-optimize");
 		}
+		// addHaxeFlag("-dce full");
+		addHaxeFlag("-dce no");
 
 		// Disable the built in pause screen when unfocusing the game.
 		setHaxedef("FLX_NO_FOCUS_LOST_SCREEN");
 
 		// Cleaner looking compiler errors.
 		setHaxedef("message.reporting", "pretty");
+
+		// HaxeUI configuration.
+		setHaxedef("haxeui_no_mouse_reset");
+		setHaxedef("haxeui_focus_out_on_click"); // Unfocus a dialog when clicking out of it
+		setHaxedef("haxeui_dont_impose_base_class"); // Suppress a macro error
 
 		if (FEATURE_DEBUG_TRACY.isEnabled(this))
 		{
@@ -440,6 +440,60 @@ class Project extends HXProject
 			// setHaxedef("HXCPP_TRACY_INCLUDE_CALLSTACKS"); // Inspect callstacks per zone, inflating telemetry data
 
 			setHaxedef("absolute-paths"); // Fix source locations so Tracy can see them
+		}
+
+		// setHaxedef("HXCPP_PROFILER");
+		setHaxedef("HXCPP_GC_CHECK_LEAKS"); // Idk if this does anything
+
+		//Set the max unroll cost of for loops to 1000 unrolls.
+		haxedefs.set("loop-unroll-max-cost", "1000");
+
+		if (ULTRA_OPTIMIZED.isEnabled(this))
+		{
+			// WIP: experimental max-speed build. See the flag doc above.
+			// hxcpp 4.3.2 has NO HXCPP_OPTIMIZE_SPEED/SIZE/O3 defines (grep
+			// toolchain + tools = zero hits): MSVC already emits /O2 in
+			// release (msvc-toolchain.xml:67,79) which is max-speed for cl,
+			// and gcc/clang already use -O2 (linux-toolchain.xml:35). So the
+			// real speed levers are: enable whole-program link-time codegen
+			// (HXCPP_OPTIMIZE_LINK → /GL + /LTCG, or -flto) and drop the
+			// fast-link default that forces INCREMENTAL LTCG.
+
+			// UNSET: debug instrumentation overhead (hxcpp toolchain applies
+			// each by emitting -D flags to haxe in common-defines.xml).
+			unsetHaxedef("HXCPP_CHECK_POINTER"); // null-pointer checks
+			unsetHaxedef("HXCPP_STACK_LINE"); // line info in stack traces
+			unsetHaxedef("HXCPP_STACK_TRACE"); // stack frame tracking
+			unsetHaxedef("HXCPP_GC_CHECK_LEAKS"); // GC leak scanning
+
+			// KEEP: HXCPP_CATCH_SEGV — CrashHandler.init() registers
+			// __hxcpp_set_critical_error_handler and CallStack.exceptionStack()
+			// in onUncaughtError; HXCPP_CATCH_SEGV enables SEH translation
+			// in hxcpp (Debug.cpp:273-279, StackContext.h:448) that keeps
+			// segfaults catchable as haxe exceptions instead of hard crashes.
+			// Removing it would crash the game instead of showing the crash
+			// screen; the overhead is negligible so we keep it.
+
+			// ENABLE: link-time codegen (whole-program LTCG/LTO).
+			// msvc-toolchain.xml:83 → -GL (compile), :123/:148 → -LTCG (link).
+			// linux-toolchain.xml:31, mac-toolchain.xml:51 → -flto.
+			// HXCPP_FAST_LINK must be unset first so hxcpp uses full LTCG
+			// rather than HXCPP_LTCG_INCREMENTAL (finish-setup.xml:34).
+			unsetHaxedef("HXCPP_FAST_LINK");
+			setHaxedef("HXCPP_OPTIMIZE_LINK");
+
+			// FORCE: analyzer-optimize is normally only set in !isDebug(); ensure it
+			// regardless of build type when ULTRA is on.
+			setHaxedef("analyzer-optimize");
+
+			// DCE: keep "-dce no" (already in haxeflags above). This game
+			// is moddable with heavy runtime reflection (128+ Reflect.* calls
+			// across 15+ source files, plus hscript-improved dynamic dispatch).
+			// -dce full would strip dead code that mods may reference via
+			// Reflect.field/callMethod at runtime → null-access crashes.
+			// Safer to keep -dce no and rely on analyzer-optimize instead.
+
+			info("ULTRA_OPTIMIZED: experimental max-speed build enabled (native target)");
 		}
 	}
 
@@ -469,12 +523,21 @@ class Project extends HXProject
 		addHaxelib('flixel'); // Game engine
 
 		addHaxelib('flixel-addons'); // Additional utilities for Flixel
-		addHaxelib('hscript-improved'); // Scripting
+		if (HSCRIPT_ALLOWED.isEnabled(this))
+			addHaxelib('hscript'); // Scripting
+
+    	// TODO: use haxeui instead of flixel-ui
 		addHaxelib('flixel-ui'); // UI framework
+
 		addHaxelib('grig.audio');
 		addHaxelib('funkin.vis');
+<<<<<<< HEAD
 		addHaxelib('flxanimate'); // Texture atlas rendering
 		if (!isMobile()) addHaxelib('hxnativefiledialog');
+=======
+		addHaxelib('flixel-animate'); // Texture atlas rendering
+		addHaxelib('hxnativefiledialog');
+>>>>>>> upstream/main
 		addHaxelib('tjson');
 
 		if (MOBILE_CONTROLS_ALLOWED.isEnabled(this))
@@ -525,8 +588,10 @@ class Project extends HXProject
 		addAssetPath("assets/soundtray", null, "default", ["*"], exclude, shouldEmbedVolume);
 
 		// splash stuff
-		var shouldEmbedSplash = true;
-		addAssetPath("assets/splash", null, "default", ["*"], exclude, shouldEmbedSplash);
+		// var shouldEmbedSplash = true;
+		addAssetPath("assets/splash", null, "default", ["*"], exclude, false);
+
+		addAssetPath("assets/embed", "assets", "default", ["*"], exclude, true);
 
 		// Shared asset libraries
 		addAssetLibrary("songs", shouldEmbed, shouldPreload);
@@ -535,9 +600,9 @@ class Project extends HXProject
 		addAssetPath("assets/shared", "assets/shared", "shared", ["*"], exclude, shouldEmbed);
 		if (VIDEOS_ALLOWED.isEnabled(this))
 		{
-			var shouldEmbedVideos = false;
-			addAssetLibrary("videos", shouldEmbedVideos, shouldPreload);
-			addAssetPath("assets/videos", "assets/videos", "videos", ["*"], exclude, shouldEmbedVideos);
+			// var shouldEmbedVideos = false;
+			addAssetLibrary("videos", false, shouldPreload);
+			addAssetPath("assets/videos", "assets/videos", "videos", ["*"], exclude, false);
 		}
 
 		// Level asset libraries
@@ -559,9 +624,9 @@ class Project extends HXProject
 		// Art asset library (where README and CHANGELOG pull from)
 		var shouldEmbedArt = false;
 		var shouldPreloadArt = false;
-		// addAsset("art/readme.txt", "do NOT readme.txt", "art", shouldEmbedArt);
+		// addAsset("include/readme.txt", "do NOT readme.txt", "art", shouldEmbedArt);
 		// addAsset("CHANGELOG.md", "changelog.txt", "/", shouldEmbedArt);
-		addAssetPath("example_mods", "mods", "default", ["*"], exclude, shouldEmbed); // lololololoolollo
+		addAssetPath("include/example_mods", "mods", "default", ["*"], exclude, shouldEmbed); // lololololoolollo
 
 		if (MOBILE_CONTROLS_ALLOWED.isEnabled(this))
 		{
@@ -572,7 +637,7 @@ class Project extends HXProject
 		info("Mobile Controls and storage assets included.");
 		}
 		if (isLinux() && !isDebug())
-			addAsset("gamemode.ini");
+			addAsset("include/gamemode.ini");
 	}
 
 	/**
@@ -581,8 +646,8 @@ class Project extends HXProject
 	function configureIcons()
 	{
 		for (size in [16, 32, 64])
-			addIcon('art/icon${size}.png', size);
-		addIcon("art/iconOG.png");
+			addIcon('include/icon${size}.png', size);
+		addIcon("include/iconOG.png");
 	}
 
 	//
@@ -763,7 +828,7 @@ class Project extends HXProject
 	public function addAsset(path:String, ?rename:String, ?library:String, embed:Bool = false):Void
 	{
 		// path, rename, type, embed, setDefaults
-		var asset = new Asset(path, rename, null, embed, true);
+		final asset = new Asset(path, rename, null, embed, true);
 		@:nullSafety(Off)
 		{
 			asset.library = library ?? "default";
@@ -866,7 +931,6 @@ class Project extends HXProject
 		if (process.exitCode() != 0)
 		{
 			var message = process.stderr.readAll().toString();
-			error('[ERROR] Could not determine current git commit; is this a proper Git repository?');
 		}
 
 		var commitHash:String = process.stdout.readLine();
@@ -883,12 +947,14 @@ class Project extends HXProject
 		var branchProcess = new sys.io.Process('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
 
 		if (branchProcess.exitCode() != 0)
-		{
 			var message = branchProcess.stderr.readAll().toString();
-			error('Could not determine current git branch; is this a proper Git repository?');
-		}
 
-		var branchName:String = branchProcess.stdout.readLine();
+		var branchName:String = '';
+
+		// Try to read the output line. If it errors out, return an empty string.
+		// This cancels the other Git commands in the event that the user isn't compiling in a Git repository.
+		try { branchName = branchProcess.stdout.readLine(); }
+		catch (e) {branchName = '';}
 
 		branchProcess.close();
 
@@ -902,7 +968,6 @@ class Project extends HXProject
 		if (branchProcess.exitCode() != 0)
 		{
 			var message = branchProcess.stderr.readAll().toString();
-			error('Could not determine current git status; is this a proper Git repository?');
 		}
 
 		var output:String = '';
